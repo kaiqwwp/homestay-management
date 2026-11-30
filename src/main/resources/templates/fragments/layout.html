@@ -238,7 +238,7 @@
                     <button class="btn btn-outline-light btn-sm rounded-circle position-relative" type="button"
                             id="realtimeBellBtn" data-bs-toggle="dropdown" aria-expanded="false"
                             th:attr="data-staff-or-admin=${isStaffOrAdmin},data-user-email=${currentUser != null ? currentUser.email : ''}"
-                            style="width: 36px; height: 36px;" title="Thông báo thời gian thực">
+                            style="width: 36px; height: 36px;" title="Thông báo">
                         <i class="bi bi-bell-fill"></i>
                         <span id="realtimeBadgeCount"
                               class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none"
@@ -246,12 +246,11 @@
                     </button>
                     <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" style="width: 340px; max-height: 400px; overflow-y: auto;">
                         <div class="p-2 px-3 bg-primary text-white d-flex justify-content-between align-items-center rounded-top">
-                            <span class="fw-bold small"><i class="bi bi-broadcast me-1"></i>Đồng bộ thời gian thực (Live)</span>
-                            <span class="badge bg-success" style="font-size: 0.65rem;">● Online</span>
+                            <span class="fw-bold small"><i class="bi bi-bell-fill me-1"></i>Thông báo</span>
                         </div>
                         <div id="realtimeNotificationList" class="list-group list-group-flush small">
                             <div id="realtimeEmptyItem" class="p-3 text-center text-muted small">
-                                Chưa có thông báo mới trong phiên này
+                                Chưa có thông báo mới
                             </div>
                         </div>
                     </div>
@@ -498,7 +497,7 @@
                     toastEl.innerHTML = `
                         <div class="toast-header bg-success text-white">
                             <i class="bi bi-person-plus-fill me-2"></i>
-                            <strong class="me-auto">Khách hàng mới (Real-time)</strong>
+                            <strong class="me-auto">Khách hàng mới đăng ký</strong>
                             <small>${data.timestamp || 'Vừa xong'}</small>
                             <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast"></button>
                         </div>
@@ -625,25 +624,25 @@
             function showRealtimeToast(data) {
                 const b = data.booking || {};
                 let headerBg = 'bg-primary text-white';
-                let titleText = 'Yêu cầu đặt phòng mới (Chờ duyệt)';
+                let titleText = 'Yêu cầu đặt phòng mới';
                 if (data.eventType === 'BOOKING_APPROVED') {
                     headerBg = 'bg-success text-white';
-                    titleText = 'Đặt phòng thành công (Đã chấp nhận)';
+                    titleText = 'Đặt phòng thành công';
                 } else if (data.eventType === 'BOOKING_REJECTED') {
                     headerBg = 'bg-danger text-white';
-                    titleText = 'Từ chối đặt phòng & Tặng mã giảm giá';
+                    titleText = 'Thông báo từ chối đặt phòng';
                 } else if (data.eventType === 'BOOKING_CHECKED_IN') {
                     headerBg = 'bg-success text-white';
-                    titleText = 'Xác nhận Checked-in (Mở khóa thanh toán)';
+                    titleText = 'Xác nhận nhận phòng';
                 } else if (data.eventType === 'BOOKING_PAID') {
                     headerBg = 'bg-info text-dark';
-                    titleText = 'Đã thanh toán hóa đơn';
+                    titleText = 'Thanh toán thành công';
                 } else if (data.eventType === 'BOOKING_CASH_REQUEST') {
                     headerBg = 'bg-warning text-dark';
-                    titleText = 'Khách chọn Thanh toán Tiền mặt tại quầy';
+                    titleText = 'Yêu cầu thanh toán tiền mặt';
                 } else if (data.eventType === 'BOOKING_CHECKED_OUT') {
                     headerBg = 'bg-secondary text-white';
-                    titleText = 'Hoàn tất trả phòng & Giải phóng phòng trống';
+                    titleText = 'Hoàn tất trả phòng';
                 } else if (data.eventType === 'BOOKING_CANCELLED') {
                     headerBg = 'bg-danger text-white';
                     titleText = 'Đơn đặt phòng đã hủy';
