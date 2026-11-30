@@ -159,6 +159,13 @@ public class BookingService {
         }
 
         Booking saved = bookingRepository.save(booking);
+        if (emailService != null) {
+            if ("BOOKED".equalsIgnoreCase(saved.getStatus())) {
+                emailService.sendBookingConfirmation(saved);
+            } else {
+                emailService.sendBookingReceived(saved);
+            }
+        }
         if (realtimeEventService != null) {
             DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
             String msg = String.format("Yêu cầu đặt phòng mới #%d (Chờ duyệt): Khách %s đặt Phòng %s (%s - %s)",
