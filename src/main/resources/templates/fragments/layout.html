@@ -394,22 +394,27 @@
             chatBody.scrollTop = chatBody.scrollHeight;
         }
 
+        const aiChatHistory = [];
+
         function callAiService(userMsg) {
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'ai-msg ai-msg-assistant text-muted small fst-italic';
-            loadingDiv.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Đang suy nghĩ...';
+            loadingDiv.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Gemini AI đang tư vấn...';
             chatBody.appendChild(loadingDiv);
             chatBody.scrollTop = chatBody.scrollHeight;
 
             fetch('/api/ai/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: userMsg })
+                body: JSON.stringify({ message: userMsg, history: aiChatHistory.slice(-8) })
             })
             .then(res => res.json())
             .then(data => {
                 chatBody.removeChild(loadingDiv);
-                appendAssistantMessage(data.reply || 'Dạ em chưa rõ câu hỏi, quý khách thử hỏi lại nhé ạ!');
+                const replyHtml = data.reply || 'Dạ em chưa rõ câu hỏi, quý khách thử hỏi lại nhé ạ!';
+                appendAssistantMessage(replyHtml);
+                aiChatHistory.push({ role: 'user', text: userMsg });
+                aiChatHistory.push({ role: 'assistant', text: replyHtml.replace(/<[^>]+>/g, ' ').trim() });
             })
             .catch(() => {
                 chatBody.removeChild(loadingDiv);
