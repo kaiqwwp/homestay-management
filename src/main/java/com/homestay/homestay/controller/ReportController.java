@@ -55,9 +55,12 @@ public class ReportController {
 
     @GetMapping("/room-types.pdf")
     public ResponseEntity<byte[]> roomTypes() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("title", "DANH SÁCH HẠNG PHÒNG & BẢNG GIÁ");
+        params.put("generatedDate", LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
         byte[] pdf = reportService.exportPdf(
                 "room_types.jrxml",
-                Map.of("title", "DANH SÁCH LOẠI PHÒNG"),
+                params,
                 roomTypeRepo.findAll());
 
         return ResponseEntity.ok()
@@ -198,9 +201,12 @@ public class ReportController {
         params.put("dates", booking.getCheckIn().format(df) + " - " + booking.getCheckOut().format(df));
         params.put("roomTotal", currencyFormat.format(invoice.getRoomTotal()));
         params.put("serviceTotal", currencyFormat.format(invoice.getServiceTotal()));
+        params.put("discountAmount", invoice.getDiscountAmount() != null && invoice.getDiscountAmount().compareTo(BigDecimal.ZERO) > 0
+                ? "- " + currencyFormat.format(invoice.getDiscountAmount()) : "0 VNĐ");
         params.put("grandTotal", currencyFormat.format(invoice.getTotal()));
         params.put("paymentMethod", invoice.getPaymentMethod() != null ? invoice.getPaymentMethod() : "Tiền mặt");
         params.put("paidAt", invoice.getPaidAt() != null ? invoice.getPaidAt().format(dtf) : "-");
+        params.put("isPaid", invoice.getPaidAt() != null);
 
         byte[] pdf = reportService.exportPdf("invoice_detail.jrxml", params, data);
 

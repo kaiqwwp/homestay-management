@@ -3,7 +3,14 @@
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
               name="occupancy_report" pageWidth="595" pageHeight="842"
-              columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+              columnWidth="545" leftMargin="25" rightMargin="25" topMargin="20" bottomMargin="20">
+
+    <style name="ZebraRow" mode="Opaque" backcolor="#FFFFFF">
+        <conditionalStyle>
+            <conditionExpression><![CDATA[$V{REPORT_COUNT} % 2 == 0]]></conditionExpression>
+            <style mode="Opaque" backcolor="#F8FAFC"/>
+        </conditionalStyle>
+    </style>
 
     <parameter name="title" class="java.lang.String"/>
     <parameter name="generatedDate" class="java.lang.String"/>
@@ -14,80 +21,99 @@
     <field name="occupancyRate" class="java.lang.String"/>
 
     <title>
-        <band height="60">
+        <band height="92">
+            <rectangle radius="6">
+                <reportElement mode="Opaque" x="0" y="0" width="545" height="72" backcolor="#1E1B4B" forecolor="#1E1B4B"/>
+            </rectangle>
+            <staticText>
+                <reportElement x="16" y="12" width="225" height="24" forecolor="#FBBF24"/>
+                <textElement verticalAlignment="Middle"><font fontName="Roboto" size="15" isBold="true"/></textElement>
+                <text><![CDATA[HOMESTAY PRO RESORT]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="16" y="38" width="225" height="16" forecolor="#CBD5E1"/>
+                <textElement verticalAlignment="Middle"><font fontName="Roboto" size="8.5"/></textElement>
+                <text><![CDATA[Báo cáo Vận hành & Công suất buồng phòng]]></text>
+            </staticText>
             <textField>
-                <reportElement x="0" y="5" width="555" height="30"/>
-                <textElement textAlignment="Center" verticalAlignment="Middle">
-                    <font fontName="Roboto" size="18" isBold="true"/>
-                </textElement>
+                <reportElement x="245" y="12" width="285" height="24" forecolor="#FFFFFF"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Roboto" size="13" isBold="true"/></textElement>
                 <textFieldExpression><![CDATA[$P{title}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="0" y="35" width="555" height="20"/>
-                <textElement textAlignment="Center" verticalAlignment="Middle">
-                    <font fontName="Roboto" size="10" isItalic="true"/>
-                </textElement>
+                <reportElement x="245" y="38" width="285" height="16" forecolor="#FDE68A"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Roboto" size="9" isItalic="true"/></textElement>
                 <textFieldExpression><![CDATA["Thời điểm thống kê: " + $P{generatedDate}]]></textFieldExpression>
             </textField>
+            <rectangle>
+                <reportElement mode="Opaque" x="0" y="74" width="545" height="3" backcolor="#F59E0B" forecolor="#F59E0B"/>
+            </rectangle>
         </band>
     </title>
 
     <columnHeader>
-        <band height="25">
+        <band height="28">
             <staticText>
-                <reportElement x="0" y="0" width="220" height="25"/>
-                <box><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
-                <textElement textAlignment="Left" verticalAlignment="Middle"><font fontName="Roboto" isBold="true"/></textElement>
-                <text><![CDATA[  Loại phòng]]></text>
+                <reportElement mode="Opaque" x="0" y="0" width="215" height="28" backcolor="#312E81" forecolor="#FFFFFF"/>
+                <box leftPadding="10"><pen lineWidth="0.5" lineColor="#312E81"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font fontName="Roboto" size="9.5" isBold="true"/></textElement>
+                <text><![CDATA[Hạng phòng]]></text>
             </staticText>
             <staticText>
-                <reportElement x="220" y="0" width="110" height="25"/>
-                <box><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
-                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" isBold="true"/></textElement>
+                <reportElement mode="Opaque" x="215" y="0" width="105" height="28" backcolor="#312E81" forecolor="#FFFFFF"/>
+                <box><pen lineWidth="0.5" lineColor="#312E81"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" size="9.5" isBold="true"/></textElement>
                 <text><![CDATA[Tổng số phòng]]></text>
             </staticText>
             <staticText>
-                <reportElement x="330" y="0" width="110" height="25"/>
-                <box><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
-                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" isBold="true"/></textElement>
-                <text><![CDATA[Phòng đang có khách]]></text>
+                <reportElement mode="Opaque" x="320" y="0" width="115" height="28" backcolor="#312E81" forecolor="#FFFFFF"/>
+                <box><pen lineWidth="0.5" lineColor="#312E81"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" size="9.5" isBold="true"/></textElement>
+                <text><![CDATA[Đang có khách]]></text>
             </staticText>
             <staticText>
-                <reportElement x="440" y="0" width="115" height="25"/>
-                <box><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
-                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" isBold="true"/></textElement>
-                <text><![CDATA[Tỷ lệ công suất (%)]]></text>
+                <reportElement mode="Opaque" x="435" y="0" width="110" height="28" backcolor="#312E81" forecolor="#FFFFFF"/>
+                <box><pen lineWidth="0.5" lineColor="#312E81"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" size="9.5" isBold="true"/></textElement>
+                <text><![CDATA[Tỷ lệ công suất]]></text>
             </staticText>
         </band>
     </columnHeader>
 
     <detail>
-        <band height="22">
+        <band height="26">
             <textField>
-                <reportElement x="0" y="0" width="220" height="22"/>
-                <box><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
-                <textElement verticalAlignment="Middle"><font fontName="Roboto"/></textElement>
-                <textFieldExpression><![CDATA["  " + $F{roomTypeName}]]></textFieldExpression>
+                <reportElement style="ZebraRow" x="0" y="0" width="215" height="26" forecolor="#0F172A"/>
+                <box leftPadding="10"><leftPen lineWidth="0.5" lineColor="#E2E8F0"/><bottomPen lineWidth="0.5" lineColor="#E2E8F0"/></box>
+                <textElement verticalAlignment="Middle"><font fontName="Roboto" size="9.5" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$F{roomTypeName}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="220" y="0" width="110" height="22"/>
-                <box><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
-                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto"/></textElement>
+                <reportElement style="ZebraRow" x="215" y="0" width="105" height="26" forecolor="#334155"/>
+                <box><bottomPen lineWidth="0.5" lineColor="#E2E8F0"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" size="9.5"/></textElement>
                 <textFieldExpression><![CDATA[$F{totalRooms}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="330" y="0" width="110" height="22"/>
-                <box><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
-                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto"/></textElement>
+                <reportElement style="ZebraRow" x="320" y="0" width="115" height="26" forecolor="#2563EB"/>
+                <box><bottomPen lineWidth="0.5" lineColor="#E2E8F0"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" size="9.5" isBold="true"/></textElement>
                 <textFieldExpression><![CDATA[$F{occupiedRooms}]]></textFieldExpression>
             </textField>
             <textField>
-                <reportElement x="440" y="0" width="115" height="22"/>
-                <box><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
-                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" isBold="true"/></textElement>
+                <reportElement style="ZebraRow" x="435" y="0" width="110" height="26" forecolor="#15803D"/>
+                <box><bottomPen lineWidth="0.5" lineColor="#E2E8F0"/><rightPen lineWidth="0.5" lineColor="#E2E8F0"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Roboto" size="9.5" isBold="true"/></textElement>
                 <textFieldExpression><![CDATA[$F{occupancyRate}]]></textFieldExpression>
             </textField>
         </band>
     </detail>
-</jasperReport>
 
+    <pageFooter>
+        <band height="24">
+            <line><reportElement x="0" y="2" width="545" height="1"/><graphicElement><pen lineWidth="0.5" lineColor="#CBD5E1"/></graphicElement></line>
+            <staticText><reportElement x="0" y="6" width="380" height="15" forecolor="#64748B"/><textElement verticalAlignment="Middle"><font fontName="Roboto" size="8"/></textElement><text><![CDATA[Homestay Pro Resort • Báo cáo công suất phòng xuất tự động]]></text></staticText>
+            <textField><reportElement x="425" y="6" width="120" height="15" forecolor="#64748B"/><textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Roboto" size="8"/></textElement><textFieldExpression><![CDATA["Trang " + $V{PAGE_NUMBER}]]></textFieldExpression></textField>
+        </band>
+    </pageFooter>
+</jasperReport>
