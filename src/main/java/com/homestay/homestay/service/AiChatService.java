@@ -50,7 +50,7 @@ public class AiChatService {
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
-    @Value("${gemini.model:gemini-flash-latest}")
+    @Value("${gemini.model:gemini-3.5-flash-lite}")
     private String geminiModel;
 
     public AiChatService(RoomTypeRepository roomTypeRepository,
@@ -122,49 +122,52 @@ public class AiChatService {
 
         String jsonBody = objectMapper.writeValueAsString(payload);
 
-        // Danh sách model ưu tiên (tự động chuyển model kế tiếp nếu model chính bận/503)
+        // Danh sách model ưu tiên tốc độ nhanh & ổn định (tự động chuyển model kế tiếp nếu model chính bận/timeout)
         LinkedHashSet<String> modelsToTry = new LinkedHashSet<>();
         if (geminiModel != null && !geminiModel.isBlank()) {
             modelsToTry.add(geminiModel.trim());
         }
-        modelsToTry.add("gemini-flash-latest");
         modelsToTry.add("gemini-3.5-flash-lite");
-        modelsToTry.add("gemini-3.1-flash-lite");
         modelsToTry.add("gemini-flash-lite-latest");
+        modelsToTry.add("gemini-3.1-flash-lite");
         modelsToTry.add("gemini-3.5-flash");
 
         for (String model : modelsToTry) {
-            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + key;
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(url))
-                    .timeout(Duration.ofSeconds(18))
-                    .header("Content-Type", "application/json; charset=UTF-8")
-                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
-                    .build();
+            try {
+                String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + key;
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(url))
+                        .timeout(Duration.ofSeconds(15))
+                        .header("Content-Type", "application/json; charset=UTF-8")
+                        .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                        .build();
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() >= 200 && response.statusCode() < 300 && response.body() != null) {
-                JsonNode root = objectMapper.readTree(response.body());
-                JsonNode candidates = root.path("candidates");
-                if (candidates.isArray() && !candidates.isEmpty()) {
-                    JsonNode parts = candidates.get(0).path("content").path("parts");
-                    if (parts.isArray() && !parts.isEmpty()) {
-                        StringBuilder fullText = new StringBuilder();
-                        for (JsonNode part : parts) {
-                            String t = part.path("text").asText(null);
-                            if (t != null && !t.isBlank()) {
-                                fullText.append(t);
+                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (response.statusCode() >= 200 && response.statusCode() < 300 && response.body() != null) {
+                    JsonNode root = objectMapper.readTree(response.body());
+                    JsonNode candidates = root.path("candidates");
+                    if (candidates.isArray() && !candidates.isEmpty()) {
+                        JsonNode parts = candidates.get(0).path("content").path("parts");
+                        if (parts.isArray() && !parts.isEmpty()) {
+                            StringBuilder fullText = new StringBuilder();
+                            for (JsonNode part : parts) {
+                                String t = part.path("text").asText(null);
+                                if (t != null && !t.isBlank()) {
+                                    fullText.append(t);
+                                }
+                            }
+                            String rawText = fullText.toString().trim();
+                            if (!rawText.isEmpty()) {
+                                log.info("Gemini AI đã trả lời thành công bằng model: {}", model);
+                                return formatMarkdownToHtml(rawText);
                             }
                         }
-                        String rawText = fullText.toString().trim();
-                        if (!rawText.isEmpty()) {
-                            log.info("Gemini AI đã trả lời thành công bằng model: {}", model);
-                            return formatMarkdownToHtml(rawText);
-                        }
                     }
+                } else {
+                    log.warn("Gemini model {} trả về HTTP {}, thử model dự phòng tiếp theo...", model, response.statusCode());
                 }
-            } else {
-                log.warn("Gemini model {} trả về HTTP {}, thử model dự phòng tiếp theo...", model, response.statusCode());
+            } catch (Exception ex) {
+                log.warn("Gemini model {} gặp lỗi ({}), thử model dự phòng tiếp theo...", model, ex.getMessage());
             }
         }
         return null;
