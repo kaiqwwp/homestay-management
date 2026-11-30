@@ -65,12 +65,31 @@ public class EmailService {
         return isWebhookConfigured() || isSmtpConfigured();
     }
 
+    private volatile String lastStatus = "Chưa có lượt gửi email nào";
+    private volatile String lastError = "";
+    private volatile String lastRecipient = "";
+    private volatile String lastAttemptAt = "";
+
+    public Map<String, Object> getMailDiagnostics() {
+        return Map.of(
+                "webhookConfigured", isWebhookConfigured(),
+                "smtpConfigured", isSmtpConfigured(),
+                "fromEmail", fromEmail != null ? fromEmail : "",
+                "lastRecipient", lastRecipient,
+                "lastStatus", lastStatus,
+                "lastError", lastError,
+                "lastAttemptAt", lastAttemptAt
+        );
+    }
+
     private void sendHtmlEmail(String toEmail, String subject, String htmlContent) {
         if (toEmail == null || toEmail.trim().isEmpty()) {
             log.info("Bỏ qua gửi email vì khách hàng chưa có địa chỉ email.");
             return;
         }
         String recipient = toEmail.trim();
+        lastRecipient = recipient;
+        lastAttemptAt = java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"));
 
         // Ưu tiên 1: Gửi qua HTTPS Mail Webhook (Port 443 - hoạt động 100% trên Render Free & mọi Cloud)
         if (isWebhookConfigured()) {
@@ -88,13 +107,20 @@ public class EmailService {
                         .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
                         .build();
                 HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-                if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                String body = resp.body() != null ? resp.body() : "";
+                if (resp.statusCode() >= 200 && resp.statusCode() < 300 && body.contains("\"ok\"")) {
+                    lastStatus = "SENT_VIA_WEBHOOK";
+                    lastError = "";
                     log.info("Đã gửi email [{}] qua HTTPS Mail Relay tới: {}", subject, recipient);
                     return;
                 }
-                log.warn("HTTPS Mail Relay trả về HTTP {}: {}", resp.statusCode(), resp.body());
+                lastStatus = "WEBHOOK_REJECTED_HTTP_" + resp.statusCode();
+                lastError = body.length() > 180 ? body.substring(0, 180) : body;
+                log.warn("HTTPS Mail Relay không trả về ok (HTTP {}): {}", resp.statusCode(), lastError);
             } catch (Exception e) {
-                log.warn("HTTPS Mail Relay gặp lỗi ({}), thử chuyển sang SMTP...", e.getMessage());
+                lastStatus = "WEBHOOK_EXCEPTION";
+                lastError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                log.warn("HTTPS Mail Relay gặp lỗi ({}), thử chuyển sang SMTP...", lastError);
             }
         }
 
@@ -108,11 +134,16 @@ public class EmailService {
                 helper.setSubject(subject);
                 helper.setText(htmlContent, true);
                 mailSender.send(message);
+                lastStatus = "SENT_VIA_SMTP";
+                lastError = "";
                 log.info("Đã gửi email [{}] qua SMTP ({}) tới: {}", subject, fromEmail, recipient);
             } catch (Exception e) {
-                log.warn("Không thể gửi email qua SMTP tới {}: {}", recipient, e.getMessage());
+                lastStatus = "SMTP_FAILED";
+                lastError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                log.warn("Không thể gửi email qua SMTP tới {}: {}", recipient, lastError);
             }
         } else {
+            lastStatus = "NOT_CONFIGURED";
             log.info("Bỏ qua gửi email tới {} (chưa cấu hình HTTPS Mail Relay hoặc SMTP)", recipient);
         }
     }
