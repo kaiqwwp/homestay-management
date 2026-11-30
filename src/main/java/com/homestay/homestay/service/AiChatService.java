@@ -249,16 +249,24 @@ public class AiChatService {
     private String formatMarkdownToHtml(String text) {
         // Escape HTML cơ bản trước khi chuyển đổi Markdown sang HTML an toàn
         String escaped = text
+                .replace("\r\n", "\n")
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;");
+        // Tiêu đề Markdown ### ... -> thẻ div in đậm gọn gàng
+        escaped = escaped.replaceAll("(?m)^#{1,3}\\s+(.+)$", "<div class='fw-bold text-primary mt-2 mb-1'>$1</div>");
+        // Đường kẻ ngang --- -> <hr/>
+        escaped = escaped.replaceAll("(?m)^-{3,}$", "<hr class='my-2'/>");
         // **bold** -> <strong>bold</strong>
         escaped = escaped.replaceAll("\\*\\*(.+?)\\*\\*", "<strong>$1</strong>");
-        // *italic* -> <em>italic</em> (tránh đụng dấu * đầu dòng)
+        // Danh sách đầu dòng * hoặc - -> •
         escaped = escaped.replaceAll("(?m)^\\s*[\\*\\-]\\s+", "• ");
+        // *italic* -> <em>italic</em>
         escaped = escaped.replaceAll("\\*(.+?)\\*", "<em>$1</em>");
         // Xuống dòng -> <br/>
-        return escaped.replace("\r\n", "\n").replace("\n", "<br/>");
+        return escaped.replace("\n", "<br/>")
+                .replace("<br/><hr class='my-2'/><br/>", "<hr class='my-2'/>")
+                .replace("</div><br/>", "</div>");
     }
 
     private String generateExpertResponse(String message) {
