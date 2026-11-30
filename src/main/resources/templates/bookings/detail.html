@@ -183,22 +183,22 @@
                     <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-cash-coin text-warning me-2"></i>Bảng kê chi phí chi tiết</h5>
                     <div class="d-flex justify-content-between mb-2">
                         <span>Tiền phòng lưu trú:</span>
-                        <strong class="text-dark" th:text="${#numbers.formatDecimal(roomTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</strong>
+                        <strong id="summaryRoomTotal" class="text-dark" th:text="${#numbers.formatDecimal(roomTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</strong>
                     </div>
                     <div class="d-flex justify-content-between mb-2">
                         <span>Tiền dịch vụ phát sinh:</span>
-                        <strong class="text-dark" th:text="${#numbers.formatDecimal(serviceTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
+                        <strong id="summaryServiceTotal" class="text-dark" th:text="${#numbers.formatDecimal(serviceTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
                     </div>
                     <div class="d-flex justify-content-between mb-2 text-danger" th:if="${booking.discountPercent != null and booking.discountPercent > 0}">
                         <span>
                             Giảm giá mã đền bù (<strong th:text="${booking.appliedVoucherCode}"></strong> - <span th:text="${booking.discountPercent} + '%'"></span>):
                         </span>
-                        <strong th:text="'- ' + ${#numbers.formatDecimal(discountAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">- 60.000 đ</strong>
+                        <strong id="summaryDiscountAmount" th:text="'- ' + ${#numbers.formatDecimal(discountAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">- 60.000 đ</strong>
                     </div>
                     <hr class="my-2"/>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="fs-5 fw-bold text-dark">Tổng thanh toán:</span>
-                        <span class="fs-4 fw-bold text-primary" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
+                        <span id="summaryGrandTotal" class="fs-4 fw-bold text-primary" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
                     </div>
                 </div>
             </div>
@@ -214,31 +214,32 @@
                     <!-- Add Service Form (Chỉ cho phép khi đang CHECKED_IN và là Lễ tân/Admin) -->
                     <div th:if="${booking.status == 'CHECKED_IN' and isStaffOrAdmin}" class="p-3 bg-light rounded-3 mb-3 border">
                         <h6 class="fw-semibold mb-2 text-secondary"><i class="bi bi-plus-circle me-1"></i>Thêm dịch vụ sử dụng</h6>
-                        <form th:action="@{/bookings/{bookingId}/services(bookingId=${booking.id})}" th:object="${addServiceDto}" method="post" class="row g-2 align-items-center">
+                        <form id="addServiceForm" th:action="@{/bookings/{bookingId}/services(bookingId=${booking.id})}" th:object="${addServiceDto}" method="post" class="row g-2 align-items-center">
                             <div class="col-12 col-sm-6">
-                                <select class="form-select form-select-sm" th:field="*{serviceId}" required>
+                                <select id="addServiceSelect" class="form-select form-select-sm" th:field="*{serviceId}" required>
                                     <option value="">-- Chọn dịch vụ --</option>
                                     <option th:each="s : ${services}" th:value="${s.id}" 
                                             th:text="${s.name} + ' (' + ${#numbers.formatDecimal(s.unitPrice, 0, 'COMMA', 0, 'POINT')} + ' đ/' + ${s.unit} + ')'"></option>
                                 </select>
                             </div>
                             <div class="col-6 col-sm-3">
-                                <input type="number" min="1" class="form-control form-control-sm" th:field="*{quantity}" placeholder="Số lượng" required/>
+                                <input id="addServiceQty" type="number" min="1" class="form-control form-control-sm" th:field="*{quantity}" placeholder="Số lượng" required/>
                             </div>
                             <div class="col-6 col-sm-3">
-                                <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100">
+                                <button id="btnAddServiceSubmit" type="submit" class="btn btn-primary btn-sm rounded-pill w-100">
                                     <i class="bi bi-plus"></i> Thêm
                                 </button>
                             </div>
                         </form>
+                        <div id="serviceAjaxFeedback" class="small mt-2 d-none"></div>
                     </div>
 
-                    <div th:if="${#lists.isEmpty(bookingServices)}" class="text-center py-3 text-muted small">
+                    <div id="bookingServicesEmpty" class="text-center py-3 text-muted small" th:classappend="${!#lists.isEmpty(bookingServices) ? 'd-none' : ''}">
                         Chưa có dịch vụ nào phát sinh.
                     </div>
 
                     <!-- Services Table -->
-                    <div class="table-responsive" th:if="${!#lists.isEmpty(bookingServices)}">
+                    <div id="bookingServicesTableWrap" class="table-responsive" th:classappend="${#lists.isEmpty(bookingServices) ? 'd-none' : ''}">
                         <table class="table table-sm table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
@@ -249,19 +250,17 @@
                                     <th class="text-center" th:if="${booking.status == 'CHECKED_IN' and isStaffOrAdmin}">Xóa</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr th:each="bs : ${bookingServices}">
+                            <tbody id="bookingServicesTbody">
+                                <tr th:each="bs : ${bookingServices}" th:id="'bs-row-' + ${bs.id}">
                                     <td class="fw-semibold" th:text="${bs.service.name}">Ăn sáng</td>
                                     <td class="text-center" th:text="${bs.quantity} + ' ' + ${bs.service.unit}">2 suất</td>
                                     <td class="text-end" th:text="${#numbers.formatDecimal(bs.unitPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">50.000 đ</td>
                                     <td class="text-end fw-bold text-dark" th:text="${#numbers.formatDecimal(bs.unitPrice * bs.quantity, 0, 'COMMA', 0, 'POINT')} + ' đ'">100.000 đ</td>
                                     <td class="text-center" th:if="${booking.status == 'CHECKED_IN' and isStaffOrAdmin}">
-                                        <form th:action="@{/bookings/services/{id}/delete(id=${bs.id}, bookingId=${booking.id})}" method="post"
-                                              onsubmit="return confirm('Bạn có chắc muốn xóa dịch vụ này?');">
-                                            <button type="submit" class="btn btn-link text-danger p-0" title="Xóa dịch vụ">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
+                                        <button type="button" class="btn btn-link text-danger p-0" title="Xóa dịch vụ"
+                                                th:onclick="'deleteBookingService(' + ${bs.id} + ')'">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
                                     </td>
                                 </tr>
                             </tbody>
@@ -288,7 +287,7 @@
                         <h5 class="fw-bold mb-0 text-primary">
                             <i class="bi bi-wallet2 me-2"></i>Chọn phương thức thanh toán
                         </h5>
-                        <span class="badge bg-primary rounded-pill px-3 py-1">Tổng: <span th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'"></span></span>
+                        <span class="badge bg-primary rounded-pill px-3 py-1">Tổng: <span id="customerGrandTotalBadge" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'"></span></span>
                     </div>
                     <p class="text-muted small mb-3">
                         Quý khách có thể quét mã <strong>QR SePay (MB Bank)</strong> để hệ thống tự động chuyển trạng thái <strong>Đã thanh toán</strong>, hoặc chọn <strong>Tiền mặt</strong> để Admin xác nhận tại quầy.
@@ -316,7 +315,7 @@
                             <div class="row g-3 align-items-center p-3 rounded-3 bg-light border">
                                 <div class="col-12 col-md-5 text-center">
                                     <div class="bg-white p-2 rounded-3 shadow-sm d-inline-block border">
-                                        <img th:src="${sepayQrUrl}" alt="QR SePay MB Bank" class="img-fluid rounded" style="max-width: 220px;"/>
+                                        <img id="customerSepayQrImg" th:src="${sepayQrUrl}" alt="QR SePay MB Bank" class="img-fluid rounded" style="max-width: 220px;"/>
                                     </div>
                                     <div class="small text-muted mt-2">
                                         <i class="bi bi-phone me-1"></i>Mở App Ngân hàng bất kỳ để quét mã VietQR
@@ -338,7 +337,7 @@
                                         </div>
                                         <div class="d-flex justify-content-between py-1 border-bottom small">
                                             <span class="text-muted">Số tiền thanh toán:</span>
-                                            <strong class="text-danger fs-6" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">500,000 đ</strong>
+                                            <strong id="customerQrGrandTotal" class="text-danger fs-6" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">500,000 đ</strong>
                                         </div>
                                         <div class="d-flex justify-content-between align-items-center pt-2 small">
                                             <span class="text-muted">Nội dung CK (bắt buộc):</span>
@@ -365,7 +364,7 @@
                                 <i class="bi bi-cash-coin text-success fs-1 mb-2 d-block"></i>
                                 <h6 class="fw-bold text-dark">Thanh toán Tiền mặt trực tiếp</h6>
                                 <p class="text-muted small mb-3">
-                                    Vui lòng thanh toán số tiền <strong class="text-danger" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'"></strong> tại quầy lễ tân.
+                                    Vui lòng thanh toán số tiền <strong id="customerCashGrandTotal" class="text-danger" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'"></strong> tại quầy lễ tân.
                                     Sau khi thu tiền, <strong>Admin / Quản lý</strong> sẽ bấm xác nhận trên giao diện hệ thống và trạng thái đơn của bạn sẽ chuyển sang <strong>Đã thanh toán</strong> ngay lập tức.
                                 </p>
                                 <div id="cashRequestStatus" class="d-none alert alert-success py-2 small mb-3"></div>
@@ -396,7 +395,7 @@
                                 <span class="fw-bold text-success d-block">Tổng số tiền thực thu:</span>
                                 <small class="text-muted">Khách trả tiền mặt tại quầy</small>
                             </div>
-                            <span class="fs-4 fw-bold text-success" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
+                            <span id="adminCashGrandTotal" class="fs-4 fw-bold text-success" th:text="${#numbers.formatDecimal(grandTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
                         </div>
                         <button type="submit" class="btn btn-success w-100 py-2 rounded-pill fw-bold shadow-sm"
                                 onclick="return confirm('Xác nhận đã thu đủ TIỀN MẶT và chuyển đơn sang trạng thái Đã thanh toán?');">
@@ -417,7 +416,7 @@
                                 <div class="accordion-body">
                                     <div class="row align-items-center g-3 mb-3">
                                         <div class="col-sm-5 text-center">
-                                            <img th:src="${sepayQrUrl}" alt="QR SePay" class="img-fluid rounded border p-1" style="max-width: 160px;"/>
+                                            <img id="adminSepayQrImg" th:src="${sepayQrUrl}" alt="QR SePay" class="img-fluid rounded border p-1" style="max-width: 160px;"/>
                                         </div>
                                         <div class="col-sm-7 small">
                                             <div><strong>Ngân hàng:</strong> <span th:text="${sepayBankName}">MBBank</span></div>
@@ -507,6 +506,137 @@
 
 <script th:if="${booking.status == 'CHECKED_IN' and invoice == null}" th:inline="javascript">
     const currentBookingId = /*[[${booking.id}]]*/ 0;
+    const isStaffOrAdminPage = /*[[${isStaffOrAdmin}]]*/ false;
+
+    function formatVnd(amount) {
+        const num = Math.round(Number(amount || 0));
+        return num.toLocaleString('en-US') + ' đ';
+    }
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function showServiceFeedback(message, isError) {
+        const el = document.getElementById('serviceAjaxFeedback');
+        if (!el) return;
+        el.className = 'small mt-2 fw-semibold ' + (isError ? 'text-danger' : 'text-success');
+        el.innerHTML = (isError ? '<i class="bi bi-exclamation-circle me-1"></i>' : '<i class="bi bi-check-circle-fill me-1"></i>') + escapeHtml(message);
+        el.classList.remove('d-none');
+        clearTimeout(el._hideTimer);
+        el._hideTimer = setTimeout(() => el.classList.add('d-none'), 3500);
+    }
+
+    function applyBookingServicesResponse(data) {
+        if (!data || !data.success) {
+            showServiceFeedback((data && data.message) || 'Có lỗi xảy ra, vui lòng thử lại.', true);
+            return;
+        }
+
+        const items = data.items || [];
+        const emptyEl = document.getElementById('bookingServicesEmpty');
+        const tableWrap = document.getElementById('bookingServicesTableWrap');
+        const tbody = document.getElementById('bookingServicesTbody');
+
+        if (tbody) {
+            if (items.length === 0) {
+                tbody.innerHTML = '';
+                if (emptyEl) emptyEl.classList.remove('d-none');
+                if (tableWrap) tableWrap.classList.add('d-none');
+            } else {
+                if (emptyEl) emptyEl.classList.add('d-none');
+                if (tableWrap) tableWrap.classList.remove('d-none');
+                tbody.innerHTML = items.map(item => `
+                    <tr id="bs-row-${item.id}">
+                        <td class="fw-semibold">${escapeHtml(item.serviceName)}</td>
+                        <td class="text-center">${item.quantity} ${escapeHtml(item.unit)}</td>
+                        <td class="text-end">${formatVnd(item.unitPrice)}</td>
+                        <td class="text-end fw-bold text-dark">${formatVnd(item.lineTotal)}</td>
+                        ${isStaffOrAdminPage ? `
+                        <td class="text-center">
+                            <button type="button" class="btn btn-link text-danger p-0" title="Xóa dịch vụ"
+                                    onclick="deleteBookingService(${item.id})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>` : ''}
+                    </tr>
+                `).join('');
+            }
+        }
+
+        const setTxt = (id, txt) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = txt;
+        };
+
+        setTxt('summaryRoomTotal', formatVnd(data.roomTotal));
+        setTxt('summaryServiceTotal', formatVnd(data.serviceTotal));
+        setTxt('summaryDiscountAmount', '- ' + formatVnd(data.discountAmount));
+        setTxt('summaryGrandTotal', formatVnd(data.grandTotal));
+        setTxt('adminCashGrandTotal', formatVnd(data.grandTotal));
+        setTxt('customerGrandTotalBadge', formatVnd(data.grandTotal));
+        setTxt('customerQrGrandTotal', formatVnd(data.grandTotal));
+        setTxt('customerCashGrandTotal', formatVnd(data.grandTotal));
+
+        if (data.sepayQrUrl) {
+            const adminQr = document.getElementById('adminSepayQrImg');
+            if (adminQr) adminQr.src = data.sepayQrUrl;
+            const custQr = document.getElementById('customerSepayQrImg');
+            if (custQr) custQr.src = data.sepayQrUrl;
+        }
+
+        showServiceFeedback(data.message || 'Cập nhật dịch vụ thành công!', false);
+    }
+
+    const addServiceForm = document.getElementById('addServiceForm');
+    if (addServiceForm) {
+        addServiceForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const serviceSelect = document.getElementById('addServiceSelect');
+            const qtyInput = document.getElementById('addServiceQty');
+            const submitBtn = document.getElementById('btnAddServiceSubmit');
+
+            const serviceId = serviceSelect ? Number(serviceSelect.value) : 0;
+            const quantity = qtyInput ? Number(qtyInput.value) : 0;
+            if (!serviceId || quantity < 1) {
+                showServiceFeedback('Vui lòng chọn dịch vụ và nhập số lượng hợp lệ.', true);
+                return;
+            }
+
+            if (submitBtn) submitBtn.disabled = true;
+            fetch('/api/bookings/' + currentBookingId + '/services', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ serviceId: serviceId, quantity: quantity })
+            })
+            .then(res => res.json())
+            .then(data => {
+                applyBookingServicesResponse(data);
+                if (data && data.success) {
+                    if (serviceSelect) serviceSelect.value = '';
+                    if (qtyInput) qtyInput.value = '1';
+                }
+            })
+            .catch(() => showServiceFeedback('Không thể kết nối máy chủ để thêm dịch vụ.', true))
+            .finally(() => {
+                if (submitBtn) submitBtn.disabled = false;
+            });
+        });
+    }
+
+    function deleteBookingService(bsId) {
+        if (!confirm('Bạn có chắc muốn xóa dịch vụ này?')) return;
+        fetch('/api/bookings/' + currentBookingId + '/services/' + bsId, {
+            method: 'DELETE'
+        })
+        .then(res => res.json())
+        .then(data => applyBookingServicesResponse(data))
+        .catch(() => showServiceFeedback('Không thể xóa dịch vụ, vui lòng thử lại.', true));
+    }
 
     function checkSepayPaymentNow(isAutoPoll) {
         const textEl = document.getElementById('sepayPollingText');
