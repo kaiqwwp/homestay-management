@@ -1,0 +1,6 @@
+target/
+.git/
+.gitignore
+.mvn/
+*.log
+src/main/resources/application-local.properties
