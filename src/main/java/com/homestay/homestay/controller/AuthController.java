@@ -1,20 +1,12 @@
 package com.homestay.homestay.controller;
 
+import com.homestay.homestay.config.SecurityConfig;
 import com.homestay.homestay.dto.UserDto;
 import com.homestay.homestay.entity.User;
 import com.homestay.homestay.exception.BusinessException;
-import com.homestay.homestay.repository.UserRepository;
 import com.homestay.homestay.security.SecurityUserAdvice;
 import com.homestay.homestay.service.UserService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -24,29 +16,30 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.Collections;
-import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Controller
 public class AuthController {
 
+    public static final Pattern PHONE_PATTERN = Pattern.compile("^(0|\\+84)[0-9]{9}$");
+    public static final Pattern ID_NUMBER_PATTERN = Pattern.compile("^([0-9]{9}|[0-9]{12}|[A-Z][0-9]{7,8})$");
+    public static final Pattern STRONG_PASSWORD_PATTERN = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&#^()_+=\\-]).{8,}$");
+
     private final UserService userService;
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
     private final SecurityUserAdvice securityUserAdvice;
+    private final SecurityConfig securityConfig;
 
     public AuthController(UserService userService,
-                          UserRepository userRepository,
-                          PasswordEncoder passwordEncoder,
-                          SecurityUserAdvice securityUserAdvice) {
+                          SecurityUserAdvice securityUserAdvice,
+                          SecurityConfig securityConfig) {
         this.userService = userService;
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
         this.securityUserAdvice = securityUserAdvice;
+        this.securityConfig = securityConfig;
     }
 
     @GetMapping("/login")
-    public String loginPage() {
+    public String loginPage(Model model) {
+        model.addAttribute("googleOAuthEnabled", securityConfig.isGoogleOAuthConfigured());
         return "login";
     }
 
@@ -62,17 +55,29 @@ public class AuthController {
                            BindingResult result,
                            RedirectAttributes redirectAttributes,
                            Model model) {
-        if (dto.getPhone() == null || dto.getPhone().trim().isEmpty()) {
+        String phone = dto.getPhone() != null ? dto.getPhone().trim() : "";
+        String idNumber = dto.getIdNumber() != null ? dto.getIdNumber().trim().toUpperCase() : "";
+        String email = dto.getEmail() != null ? dto.getEmail().trim() : "";
+        String password = dto.getPassword() != null ? dto.getPassword() : "";
+
+        if (phone.isEmpty()) {
             result.rejectValue("phone", "NotBlank", "Số điện thoại không được để trống");
+        } else if (!PHONE_PATTERN.matcher(phone).matches()) {
+            result.rejectValue("phone", "Pattern", "Số điện thoại không hợp lệ (chỉ gồm 10 chữ số bắt đầu bằng 0 hoặc +84)");
         }
-        if (dto.getIdNumber() == null || dto.getIdNumber().trim().isEmpty()) {
+
+        if (idNumber.isEmpty()) {
             result.rejectValue("idNumber", "NotBlank", "Số CCCD / Passport không được để trống");
+        } else if (!ID_NUMBER_PATTERN.matcher(idNumber).matches()) {
+            result.rejectValue("idNumber", "Pattern", "CCCD phải gồm 9 hoặc 12 chữ số (hoặc hộ chiếu hợp lệ)");
         }
-        if (dto.getEmail() == null || dto.getEmail().trim().isEmpty()) {
-            result.rejectValue("email", "NotBlank", "Email không được để trống");
+
+        if (email.isEmpty() || !email.contains("@")) {
+            result.rejectValue("email", "Email", "Email không hợp lệ");
         }
-        if (dto.getPassword() == null || dto.getPassword().trim().length() < 6) {
-            result.rejectValue("password", "Size", "Mật khẩu phải có tối thiểu 6 ký tự");
+
+        if (!STRONG_PASSWORD_PATTERN.matcher(password).matches()) {
+            result.rejectValue("password", "Pattern", "Mật khẩu phải tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt");
         }
 
         if (result.hasErrors()) {
@@ -81,6 +86,9 @@ public class AuthController {
         }
 
         try {
+            dto.setPhone(phone);
+            dto.setIdNumber(idNumber);
+            dto.setEmail(email);
             dto.setRole("CUSTOMER");
             userService.create(dto);
             redirectAttributes.addFlashAttribute("successMessage",
@@ -127,66 +135,6 @@ public class AuthController {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
             return "redirect:/profile?requireUpdate=true";
         }
-    }
-
-    @GetMapping("/oauth2/authorization/google")
-    public String googleChooserPage(Model model) {
-        var googleAccounts = userRepository.findAll().stream()
-                .filter(u -> u.getEmail() != null && !u.getEmail().isBlank())
-                .toList();
-        model.addAttribute("googleAccounts", googleAccounts);
-        return "google-login";
-    }
-
-    @PostMapping("/oauth2/google-callback")
-    public String handleGoogleLogin(@RequestParam("email") String email,
-                                    @RequestParam(value = "fullName", required = false) String fullName,
-                                    HttpServletRequest request,
-                                    RedirectAttributes redirectAttributes) {
-        String cleanEmail = email != null ? email.trim().toLowerCase() : "";
-        if (cleanEmail.isEmpty() || !cleanEmail.contains("@")) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng nhập địa chỉ Gmail hợp lệ!");
-            return "redirect:/oauth2/authorization/google";
-        }
-
-        // Mặc định tên là tên của Gmail (hoặc phần trước @ của email nếu không nhập)
-        String defaultGoogleName = (fullName != null && !fullName.trim().isEmpty())
-                ? fullName.trim()
-                : cleanEmail.substring(0, cleanEmail.indexOf('@'));
-
-        User user = userRepository.findByEmail(cleanEmail)
-                .orElseGet(() -> userRepository.findByUsername(cleanEmail).orElse(null));
-
-        if (user == null) {
-            user = new User();
-            user.setUsername(cleanEmail);
-            user.setEmail(cleanEmail);
-            user.setFullName(defaultGoogleName);
-            user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-            user.setRole("CUSTOMER");
-            user.setAuthProvider("GOOGLE");
-            user = userRepository.save(user);
-        }
-
-        userService.syncOrCreateCustomerForUser(user, user.getEmail(), user.getPhone());
-
-        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                user.getUsername(),
-                null,
-                Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + user.getRole()))
-        );
-        SecurityContext sc = SecurityContextHolder.getContext();
-        sc.setAuthentication(auth);
-        HttpSession session = request.getSession(true);
-        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, sc);
-
-        if (!user.hasCompleteProfile()) {
-            redirectAttributes.addFlashAttribute("successMessage",
-                    "Đăng nhập bằng Google (" + cleanEmail + ") thành công! Vui lòng cập nhật Số CCCD và Số điện thoại để có thể đặt phòng.");
-            return "redirect:/profile?requireUpdate=true";
-        }
-
-        return "redirect:/dashboard";
     }
 
     @GetMapping("/")

@@ -53,6 +53,7 @@ public class AiAndSepayIntegrationTest {
         ReflectionTestUtils.setField(sepayPaymentService, "bankAccount", "060105797979");
         ReflectionTestUtils.setField(sepayPaymentService, "accountName", "VO NHUT THANH");
         ReflectionTestUtils.setField(sepayPaymentService, "transferPrefix", "HOMESTAY");
+        ReflectionTestUtils.setField(sepayPaymentService, "sepayApiKey", "HOMESTAY_SEPAY_2026");
     }
 
     @Test
@@ -95,7 +96,7 @@ public class AiAndSepayIntegrationTest {
     }
 
     @Test
-    @DisplayName("SePay Webhook tự động xác nhận thanh toán khi nhận đủ số tiền và đúng mã đơn HOMESTAY4")
+    @DisplayName("SePay Webhook tự động xác nhận thanh toán khi đúng API Key, đủ số tiền và đúng mã đơn HOMESTAY4")
     void testProcessSepayWebhookSuccess() {
         Booking booking = new Booking();
         booking.setId(4L);
@@ -105,6 +106,9 @@ public class AiAndSepayIntegrationTest {
         mockInvoice.setId(10L);
 
         when(bookingRepository.findById(4L)).thenReturn(Optional.of(booking));
+        when(invoiceService.calculateRoomTotal(booking)).thenReturn(new BigDecimal("900000"));
+        when(invoiceService.calculateServiceTotal(booking)).thenReturn(BigDecimal.ZERO);
+        when(invoiceService.calculateDiscountAmount(eq(booking), any(), any())).thenReturn(BigDecimal.ZERO);
         when(invoiceService.checkOutAndCreateInvoice(eq(4L), anyString())).thenReturn(mockInvoice);
         when(invoiceRepository.save(any(Invoice.class))).thenReturn(mockInvoice);
 
@@ -115,10 +119,47 @@ public class AiAndSepayIntegrationTest {
         payload.setGateway("MBBank");
         payload.setReferenceCode("FT26308");
 
-        boolean processed = sepayPaymentService.processWebhook(payload, null);
+        boolean processed = sepayPaymentService.processWebhook(payload, "Apikey HOMESTAY_SEPAY_2026");
 
         assertTrue(processed);
         verify(invoiceService).checkOutAndCreateInvoice(eq(4L), eq("QR SePay (MB Bank)"));
         assertEquals("FT26308", mockInvoice.getPaymentReference());
+    }
+
+    @Test
+    @DisplayName("BUG-03: SePay Webhook từ chối khi thiếu hoặc sai Authorization header")
+    void testProcessSepayWebhookRejectedWithoutValidApiKey() {
+        SepayWebhookPayload payload = new SepayWebhookPayload();
+        payload.setTransferType("in");
+        payload.setTransferAmount(new BigDecimal("900000"));
+        payload.setContent("HOMESTAY4");
+
+        assertFalse(sepayPaymentService.processWebhook(payload, null));
+        assertFalse(sepayPaymentService.processWebhook(payload, ""));
+        assertFalse(sepayPaymentService.processWebhook(payload, "Apikey WRONG_KEY"));
+        verify(invoiceService, never()).checkOutAndCreateInvoice(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("BUG-03: SePay Webhook từ chối khi số tiền chuyển khoản nhỏ hơn tổng đơn")
+    void testProcessSepayWebhookRejectedWhenUnderpaid() {
+        Booking booking = new Booking();
+        booking.setId(4L);
+        booking.setStatus("CHECKED_IN");
+
+        when(bookingRepository.findById(4L)).thenReturn(Optional.of(booking));
+        when(invoiceService.calculateRoomTotal(booking)).thenReturn(new BigDecimal("900000"));
+        when(invoiceService.calculateServiceTotal(booking)).thenReturn(BigDecimal.ZERO);
+        when(invoiceService.calculateDiscountAmount(eq(booking), any(), any())).thenReturn(BigDecimal.ZERO);
+
+        SepayWebhookPayload payload = new SepayWebhookPayload();
+        payload.setTransferType("in");
+        payload.setTransferAmount(new BigDecimal("1000"));
+        payload.setContent("HOMESTAY4");
+
+        boolean processed = sepayPaymentService.processWebhook(payload, "Apikey HOMESTAY_SEPAY_2026");
+
+        assertFalse(processed);
+        verify(invoiceService, never()).checkOutAndCreateInvoice(any(), anyString());
     }
 }

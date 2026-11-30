@@ -2,18 +2,21 @@ package com.homestay.homestay.controller.api;
 
 import com.homestay.homestay.dto.BookingDto;
 import com.homestay.homestay.dto.BookingSearchDto;
+import com.homestay.homestay.dto.api.BookingApiResponse;
 import com.homestay.homestay.entity.Booking;
 import com.homestay.homestay.service.BookingService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/bookings")
+@PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
 public class BookingApiController {
 
     private final BookingService bookingService;
@@ -23,21 +26,24 @@ public class BookingApiController {
     }
 
     @GetMapping
-    public ResponseEntity<Page<Booking>> getBookings(
+    public ResponseEntity<Page<BookingApiResponse>> getBookings(
             @ModelAttribute BookingSearchDto searchDto,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size) {
-        return ResponseEntity.ok(bookingService.filterBookings(searchDto, PageRequest.of(page, size)));
+        Page<BookingApiResponse> result = bookingService
+                .filterBookings(searchDto, PageRequest.of(page, size))
+                .map(BookingApiResponse::from);
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Booking> getBookingById(@PathVariable("id") Long id) {
-        return ResponseEntity.ok(bookingService.findById(id));
+    public ResponseEntity<BookingApiResponse> getBookingById(@PathVariable("id") Long id) {
+        return ResponseEntity.ok(BookingApiResponse.from(bookingService.findById(id)));
     }
 
     @PostMapping
-    public ResponseEntity<Booking> createBooking(@Valid @RequestBody BookingDto dto) {
-        return ResponseEntity.ok(bookingService.create(dto));
+    public ResponseEntity<BookingApiResponse> createBooking(@Valid @RequestBody BookingDto dto) {
+        return ResponseEntity.ok(BookingApiResponse.from(bookingService.create(dto)));
     }
 
     @PostMapping("/{id}/check-in")

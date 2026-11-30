@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('400 - Yêu cầu không hợp lệ')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div class="main-wrapper d-flex align-items-center justify-content-center py-5">
+    <div class="text-center p-4 card-custom border-0 shadow p-5" style="max-width: 520px;">
+        <div class="display-1 fw-bold text-warning mb-3"><i class="bi bi-exclamation-circle"></i> 400</div>
+        <h4 class="fw-bold mb-2">Không thể thực hiện yêu cầu</h4>
+        <p class="text-muted mb-4" th:text="${errorMessage != null ? errorMessage : 'Dữ liệu hoặc thao tác nghiệp vụ không hợp lệ.'}">Yêu cầu không hợp lệ</p>
+        <div class="d-flex justify-content-center gap-2">
+            <button type="button" onclick="history.back()" class="btn btn-outline-secondary rounded-pill px-4">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại
+            </button>
+            <a th:href="@{/dashboard}" class="btn btn-primary rounded-pill px-4">
+                <i class="bi bi-house me-1"></i> Trang chủ
+            </a>
+        </div>
+    </div>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

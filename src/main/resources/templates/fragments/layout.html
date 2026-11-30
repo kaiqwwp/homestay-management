@@ -5,6 +5,9 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}"/>
+    <meta name="_csrf_parameter" th:if="${_csrf != null}" th:content="${_csrf.parameterName}"/>
     <title th:text="${title} + ' | Homestay'">Homestay</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -343,6 +346,34 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getCsrfHeaders(extraHeaders) {
+            const headers = Object.assign({}, extraHeaders || {});
+            const tokenMeta = document.querySelector('meta[name="_csrf"]');
+            const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+            if (tokenMeta && headerMeta && tokenMeta.content && headerMeta.content) {
+                headers[headerMeta.content] = tokenMeta.content;
+            }
+            return headers;
+        }
+
+        function getCsrfHiddenInput() {
+            const tokenMeta = document.querySelector('meta[name="_csrf"]');
+            const paramMeta = document.querySelector('meta[name="_csrf_parameter"]');
+            if (tokenMeta && paramMeta && tokenMeta.content && paramMeta.content) {
+                return `<input type="hidden" name="${escapeHtml(paramMeta.content)}" value="${escapeHtml(tokenMeta.content)}"/>`;
+            }
+            return '';
+        }
+
         // AI Chatbot Widget Logic
         const chatToggleBtn = document.getElementById('aiChatToggleBtn');
         const chatCloseBtn = document.getElementById('aiChatCloseBtn');
@@ -472,6 +503,13 @@
             function handleRealtimeCustomerEvent(data) {
                 const c = data.customer || {};
                 const stats = data.stats || null;
+                const safeId = escapeHtml(c.id);
+                const safeFullName = escapeHtml(c.fullName);
+                const safePhone = escapeHtml(c.phone);
+                const safeEmail = escapeHtml(c.email);
+                const safeIdNumber = escapeHtml(c.idNumber || 'Chưa có');
+                const safeTimestamp = escapeHtml(data.timestamp || 'Vừa xong');
+                const safeMessage = escapeHtml(data.message || '');
 
                 if (bellBtn) {
                     unreadCount++;
@@ -488,10 +526,10 @@
                         item.className = 'list-group-item list-group-item-action py-2 px-3';
                         item.innerHTML = `
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="badge bg-success">Khách hàng #${c.id || ''}</span>
-                                <small class="text-muted" style="font-size:0.7rem;">${data.timestamp || 'Vừa xong'}</small>
+                                <span class="badge bg-success">Khách hàng #${safeId}</span>
+                                <small class="text-muted" style="font-size:0.7rem;">${safeTimestamp}</small>
                             </div>
-                            <div class="fw-semibold text-dark">${data.message || ''}</div>
+                            <div class="fw-semibold text-dark">${safeMessage}</div>
                         `;
                         listEl.prepend(item);
                     }
@@ -503,11 +541,11 @@
                         <div class="toast-header bg-success text-white">
                             <i class="bi bi-person-plus-fill me-2"></i>
                             <strong class="me-auto">Khách hàng mới đăng ký</strong>
-                            <small>${data.timestamp || 'Vừa xong'}</small>
+                            <small>${safeTimestamp}</small>
                             <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast"></button>
                         </div>
                         <div class="toast-body bg-white text-dark">
-                            <div class="mb-2">${data.message || ''}</div>
+                            <div class="mb-2">${safeMessage}</div>
                             <div class="text-end"><a href="/customers" class="btn btn-sm btn-success rounded-pill px-3">Xem danh sách KH</a></div>
                         </div>
                     `;
@@ -523,28 +561,30 @@
                 if (tbody && c.id) {
                     const emptyRow = document.getElementById('customerEmptyRow');
                     if (emptyRow) emptyRow.remove();
+                    const csrfInput = getCsrfHiddenInput();
 
                     const rowHtml = `
-                        <td class="ps-4 fw-semibold text-muted">${c.id}</td>
-                        <td class="fw-bold text-dark">${c.fullName}</td>
+                        <td class="ps-4 fw-semibold text-muted">${safeId}</td>
+                        <td class="fw-bold text-dark">${safeFullName}</td>
                         <td>
-                            <a href="tel:${c.phone}" class="text-decoration-none text-dark">
+                            <a href="tel:${safePhone}" class="text-decoration-none text-dark">
                                 <i class="bi bi-telephone-fill text-muted me-1"></i>
-                                <span>${c.phone}</span>
+                                <span>${safePhone}</span>
                             </a>
                         </td>
                         <td>
-                            ${c.email ? `<i class="bi bi-envelope text-muted me-1"></i><span>${c.email}</span>` : '<span class="text-muted">-</span>'}
+                            ${c.email ? `<i class="bi bi-envelope text-muted me-1"></i><span>${safeEmail}</span>` : '<span class="text-muted">-</span>'}
                         </td>
                         <td>
-                            <span class="badge bg-light text-dark border">${c.idNumber || 'Chưa có'}</span>
+                            <span class="badge bg-light text-dark border">${safeIdNumber}</span>
                         </td>
                         <td class="text-end pe-4">
-                            <a href="/customers/${c.id}/edit" class="btn btn-sm btn-outline-primary rounded-pill me-1">
+                            <a href="/customers/${safeId}/edit" class="btn btn-sm btn-outline-primary rounded-pill me-1">
                                 <i class="bi bi-pencil"></i> Sửa
                             </a>
-                            <form action="/customers/${c.id}/delete" method="post" class="d-inline"
+                            <form action="/customers/${safeId}/delete" method="post" class="d-inline"
                                   onsubmit="return confirm('Bạn có chắc chắn muốn xóa khách hàng này?');">
+                                ${csrfInput}
                                 <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
                                     <i class="bi bi-trash"></i> Xóa
                                 </button>
@@ -600,14 +640,14 @@
                         if (emptyItem) emptyItem.remove();
 
                         const item = document.createElement('a');
-                        item.href = b.id ? ('/bookings/' + b.id) : '/bookings';
+                        item.href = b.id ? ('/bookings/' + encodeURIComponent(b.id)) : '/bookings';
                         item.className = 'list-group-item list-group-item-action py-2 px-3';
                         item.innerHTML = `
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="badge bg-primary">#${b.id || ''}</span>
-                                <small class="text-muted" style="font-size:0.7rem;">${data.timestamp || 'Vừa xong'}</small>
+                                <span class="badge bg-primary">#${escapeHtml(b.id)}</span>
+                                <small class="text-muted" style="font-size:0.7rem;">${escapeHtml(data.timestamp || 'Vừa xong')}</small>
                             </div>
-                            <div class="fw-semibold text-dark">${displayMsg}</div>
+                            <div class="fw-semibold text-dark">${escapeHtml(displayMsg)}</div>
                         `;
                         listEl.prepend(item);
                     }
@@ -629,7 +669,11 @@
 
             function showRealtimeToast(data, customDisplayMsg) {
                 const b = data.booking || {};
-                const bodyText = customDisplayMsg || data.message || '';
+                const bodyText = escapeHtml(customDisplayMsg || data.message || '');
+                const safeBookingId = escapeHtml(b.id);
+                const safeTimestamp = escapeHtml(data.timestamp || 'Vừa xong');
+                const safeCompCode = escapeHtml(b.compensationCode);
+                const safeCompDiscount = escapeHtml(b.compensationDiscount);
                 let headerBg = 'bg-primary text-white';
                 let titleText = 'Yêu cầu đặt phòng mới';
                 if (data.eventType === 'BOOKING_APPROVED') {
@@ -661,14 +705,14 @@
                 toastEl.innerHTML = `
                     <div class="toast-header ${headerBg}">
                         <i class="bi bi-bell-fill me-2"></i>
-                        <strong class="me-auto">${titleText}</strong>
-                        <small>${data.timestamp || 'Vừa xong'}</small>
+                        <strong class="me-auto">${escapeHtml(titleText)}</strong>
+                        <small>${safeTimestamp}</small>
                         <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast"></button>
                     </div>
                     <div class="toast-body bg-white text-dark">
                         <div class="mb-2">${bodyText}</div>
-                        ${b.compensationCode ? `<div class="p-2 mb-2 rounded bg-warning bg-opacity-25 border border-warning small">🎁 Mã đền bù: <strong class="text-danger">${b.compensationCode}</strong> (Giảm ${b.compensationDiscount}%)</div>` : ''}
-                        ${b.id ? `<div class="text-end"><a href="/bookings/${b.id}" class="btn btn-sm btn-primary rounded-pill px-3">Xem đơn #${b.id}</a></div>` : ''}
+                        ${b.compensationCode ? `<div class="p-2 mb-2 rounded bg-warning bg-opacity-25 border border-warning small">🎁 Mã đền bù: <strong class="text-danger">${safeCompCode}</strong> (Giảm ${safeCompDiscount}%)</div>` : ''}
+                        ${b.id ? `<div class="text-end"><a href="/bookings/${safeBookingId}" class="btn btn-sm btn-primary rounded-pill px-3">Xem đơn #${safeBookingId}</a></div>` : ''}
                     </div>
                 `;
                 toastContainer.appendChild(toastEl);
@@ -692,7 +736,10 @@
                 const emptyRow = document.getElementById('bookingEmptyRow');
                 if (emptyRow) emptyRow.remove();
 
-                let badgeHtml = `<span class="badge px-3 py-1 rounded-pill badge-status-booked">${b.statusLabel}</span>`;
+                const safeId = escapeHtml(b.id);
+                const csrfInput = getCsrfHiddenInput();
+
+                let badgeHtml = `<span class="badge px-3 py-1 rounded-pill badge-status-booked">${escapeHtml(b.statusLabel)}</span>`;
                 if (b.status === 'PENDING') {
                     badgeHtml = `<span class="badge px-3 py-1 rounded-pill bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chờ xác nhận</span>`;
                 } else if (b.status === 'BOOKED') {
@@ -713,8 +760,8 @@
                 if (b.status === 'REJECTED') {
                     extraStatusInfo = `
                         <div class="mt-2 p-2 rounded-3 bg-danger bg-opacity-10 border border-danger border-opacity-25 small">
-                            <div class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Lý do: <span>${b.rejectReason || ''}</span></div>
-                            ${b.compensationCode ? `<div class="text-dark mt-1"><i class="bi bi-gift-fill text-warning me-1"></i>Mã đền bù <strong>${b.compensationDiscount}%</strong>: <code class="fw-bold text-primary bg-white px-2 py-0 rounded border">${b.compensationCode}</code></div>` : ''}
+                            <div class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Lý do: <span>${escapeHtml(b.rejectReason)}</span></div>
+                            ${b.compensationCode ? `<div class="text-dark mt-1"><i class="bi bi-gift-fill text-warning me-1"></i>Mã đền bù <strong>${escapeHtml(b.compensationDiscount)}%</strong>: <code class="fw-bold text-primary bg-white px-2 py-0 rounded border">${escapeHtml(b.compensationCode)}</code></div>` : ''}
                         </div>
                     `;
                 } else if (b.status === 'BOOKED' && !isStaffOrAdmin) {
@@ -726,26 +773,28 @@
                 }
 
                 let actionsHtml = `
-                    <a href="/bookings/${b.id}" class="btn btn-sm btn-outline-info rounded-pill me-1" title="Chi tiết & Lịch sử đơn">
+                    <a href="/bookings/${safeId}" class="btn btn-sm btn-outline-info rounded-pill me-1" title="Chi tiết & Lịch sử đơn">
                         <i class="bi bi-eye"></i> Chi tiết
                     </a>
                 `;
                 if (b.status === 'PENDING' && isStaffOrAdmin) {
                     actionsHtml += `
-                        <form action="/bookings/${b.id}/approve" method="post" class="d-inline"
+                        <form action="/bookings/${safeId}/approve" method="post" class="d-inline"
                               onsubmit="return confirm('Chấp nhận yêu cầu đặt phòng này và gửi thông báo cho khách hàng?');">
+                            ${csrfInput}
                             <button type="submit" class="btn btn-sm btn-success rounded-pill me-1">
                                 <i class="bi bi-check-lg"></i> Chấp nhận
                             </button>
                         </form>
-                        <a href="/bookings/${b.id}" class="btn btn-sm btn-danger rounded-pill me-1">
+                        <a href="/bookings/${safeId}" class="btn btn-sm btn-danger rounded-pill me-1">
                             <i class="bi bi-x-lg"></i> Từ chối & Đền bù
                         </a>
                     `;
                 } else if (b.status === 'BOOKED' && isStaffOrAdmin) {
                     actionsHtml += `
-                        <form action="/bookings/${b.id}/check-in" method="post" class="d-inline"
+                        <form action="/bookings/${safeId}/check-in" method="post" class="d-inline"
                               onsubmit="return confirm('Xác nhận khách đã đến nhận phòng (Checked-in)? Sau khi confirm sẽ mở khóa chức năng Thanh toán.');">
+                            ${csrfInput}
                             <button type="submit" class="btn btn-sm btn-primary rounded-pill me-1">
                                 <i class="bi bi-box-arrow-in-right"></i> Confirm Checked-in
                             </button>
@@ -753,20 +802,21 @@
                     `;
                 } else if (b.status === 'CHECKED_IN' && isStaffOrAdmin) {
                     actionsHtml += `
-                        <a href="/bookings/${b.id}#paymentSectionAdmin" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill me-1">
+                        <a href="/bookings/${safeId}#paymentSectionAdmin" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill me-1">
                             <i class="bi bi-cash-coin"></i> Xác nhận Thanh toán
                         </a>
                     `;
                 } else if (b.status === 'CHECKED_IN' && !isStaffOrAdmin) {
                     actionsHtml += `
-                        <a href="/bookings/${b.id}#paymentSection" class="btn btn-sm btn-success fw-semibold rounded-pill me-1">
+                        <a href="/bookings/${safeId}#paymentSection" class="btn btn-sm btn-success fw-semibold rounded-pill me-1">
                             <i class="bi bi-qr-code-scan"></i> Thanh toán Online
                         </a>
                     `;
                 } else if (b.status === 'PAID' && isStaffOrAdmin) {
                     actionsHtml += `
-                        <form action="/bookings/${b.id}/release-room" method="post" class="d-inline"
+                        <form action="/bookings/${safeId}/release-room" method="post" class="d-inline"
                               onsubmit="return confirm('Xác nhận khách đã hết hạn lưu trú / rời đi và chuyển phòng về trạng thái Trống?');">
+                            ${csrfInput}
                             <button type="submit" class="btn btn-sm btn-outline-success rounded-pill me-1">
                                 <i class="bi bi-door-open"></i> Về trống
                             </button>
@@ -775,25 +825,25 @@
                 }
 
                 const voucherBadge = b.appliedVoucherCode
-                    ? `<div class="mt-1"><span class="badge bg-success bg-opacity-10 text-success border border-success"><i class="bi bi-ticket-perforated me-1"></i>Voucher: <span>${b.appliedVoucherCode}</span> (-<span>${b.discountPercent}</span>%)</span></div>`
+                    ? `<div class="mt-1"><span class="badge bg-success bg-opacity-10 text-success border border-success"><i class="bi bi-ticket-perforated me-1"></i>Voucher: <span>${escapeHtml(b.appliedVoucherCode)}</span> (-<span>${escapeHtml(b.discountPercent)}</span>%)</span></div>`
                     : '';
 
                 const rowCellsHtml = `
-                    <td class="ps-4 fw-semibold text-muted">#${b.id}</td>
+                    <td class="ps-4 fw-semibold text-muted">#${safeId}</td>
                     <td>
-                        <div class="fw-bold text-dark">${b.customerName}</div>
-                        <small class="text-muted"><i class="bi bi-telephone me-1"></i><span>${b.customerPhone}</span></small>
+                        <div class="fw-bold text-dark">${escapeHtml(b.customerName)}</div>
+                        <small class="text-muted"><i class="bi bi-telephone me-1"></i><span>${escapeHtml(b.customerPhone)}</span></small>
                         ${voucherBadge}
                     </td>
                     <td>
                         <span class="badge bg-secondary bg-opacity-10 text-dark fs-6 px-3 py-1">
                             <i class="bi bi-door-closed text-primary me-1"></i>
-                            <strong>${b.roomNumber}</strong>
+                            <strong>${escapeHtml(b.roomNumber)}</strong>
                         </span>
-                        <small class="d-block text-muted">${b.roomTypeName}</small>
+                        <small class="d-block text-muted">${escapeHtml(b.roomTypeName)}</small>
                     </td>
-                    <td class="fw-semibold text-dark">${b.checkIn}</td>
-                    <td class="fw-semibold text-dark">${b.checkOut}</td>
+                    <td class="fw-semibold text-dark">${escapeHtml(b.checkIn)}</td>
+                    <td class="fw-semibold text-dark">${escapeHtml(b.checkOut)}</td>
                     <td>
                         ${badgeHtml}
                         ${extraStatusInfo}
@@ -866,7 +916,7 @@
                     const isStaffOrAdminView = bellBtn && bellBtn.getAttribute('data-staff-or-admin') === 'true';
                     if (b.roomStatus === 'OCCUPIED') {
                         const guestLine = isStaffOrAdminView
-                            ? `<div class="text-danger fw-semibold"><i class="bi bi-person-fill-lock me-1"></i>Đang có khách: <span>${b.customerName}</span></div>`
+                            ? `<div class="text-danger fw-semibold"><i class="bi bi-person-fill-lock me-1"></i>Đang có khách: <span>${escapeHtml(b.customerName)}</span></div>`
                             : `<div class="text-danger fw-semibold"><i class="bi bi-door-closed-fill me-1"></i>Phòng đang có khách lưu trú</div>`;
                         const paidLine = b.status === 'PAID'
                             ? `<div class="mt-1"><span class="badge bg-info text-dark"><i class="bi bi-credit-card-check me-1"></i>Đã thanh toán - Chờ hết hạn ngày trả phòng</span></div>`
@@ -875,7 +925,7 @@
                             ${guestLine}
                             ${paidLine}
                             <div class="text-primary small mt-1">
-                                <i class="bi bi-calendar-check me-1"></i>Phòng trống từ ngày: <strong>${b.checkOut}</strong>
+                                <i class="bi bi-calendar-check me-1"></i>Phòng trống từ ngày: <strong>${escapeHtml(b.checkOut)}</strong>
                             </div>
                         `;
                     } else if (b.roomStatus === 'AVAILABLE') {

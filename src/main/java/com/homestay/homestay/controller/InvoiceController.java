@@ -5,6 +5,7 @@ import com.homestay.homestay.dto.PaymentDto;
 import com.homestay.homestay.entity.Booking;
 import com.homestay.homestay.entity.BookingServiceItem;
 import com.homestay.homestay.entity.Invoice;
+import com.homestay.homestay.exception.BusinessException;
 import com.homestay.homestay.service.BookingService;
 import com.homestay.homestay.service.InvoiceService;
 import com.homestay.homestay.service.SepayPaymentService;
@@ -67,9 +68,13 @@ public class InvoiceController {
     public String checkout(@RequestParam("bookingId") Long bookingId,
                            @ModelAttribute("paymentDto") PaymentDto paymentDto,
                            RedirectAttributes redirectAttributes) {
-        Invoice invoice = invoiceService.checkOutAndCreateInvoice(bookingId, paymentDto.getPaymentMethod());
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Đã thanh toán hóa đơn #" + invoice.getId() + " thành công! Trạng thái đơn đã chuyển sang Đã thanh toán và lưu vào lịch sử hệ thống.");
+        try {
+            Invoice invoice = invoiceService.checkOutAndCreateInvoice(bookingId, paymentDto.getPaymentMethod());
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã thanh toán hóa đơn #" + invoice.getId() + " thành công! Trạng thái đơn đã chuyển sang Đã thanh toán và lưu vào lịch sử hệ thống.");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/bookings/" + bookingId;
     }
 
@@ -83,8 +88,12 @@ public class InvoiceController {
             return "redirect:/bookings/" + bookingId;
         }
 
-        invoiceService.addServiceToBooking(bookingId, dto);
-        redirectAttributes.addFlashAttribute("successMessage", "Thêm dịch vụ vào đơn đặt phòng thành công!");
+        try {
+            invoiceService.addServiceToBooking(bookingId, dto);
+            redirectAttributes.addFlashAttribute("successMessage", "Thêm dịch vụ vào đơn đặt phòng thành công!");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/bookings/" + bookingId;
     }
 
@@ -92,8 +101,12 @@ public class InvoiceController {
     public String removeService(@PathVariable("id") Long id,
                                 @RequestParam("bookingId") Long bookingId,
                                 RedirectAttributes redirectAttributes) {
-        invoiceService.removeServiceFromBooking(id);
-        redirectAttributes.addFlashAttribute("successMessage", "Đã hủy dịch vụ khỏi đơn đặt phòng!");
+        try {
+            invoiceService.removeServiceFromBooking(id);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã hủy dịch vụ khỏi đơn đặt phòng!");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/bookings/" + bookingId;
     }
 

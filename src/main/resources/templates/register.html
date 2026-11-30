@@ -82,13 +82,15 @@
 
             <div class="col-md-6">
                 <label class="form-label small fw-semibold text-secondary">Số điện thoại <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" th:field="*{phone}" placeholder="Ví dụ: 0901234567" required/>
+                <input type="text" class="form-control" th:field="*{phone}" placeholder="Ví dụ: 0901234567"
+                       pattern="^(\+84|0)[0-9]{9}$" title="Số điện thoại gồm 10 chữ số bắt đầu bằng 0 hoặc +84" required/>
                 <div class="text-danger small mt-1" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></div>
             </div>
 
             <div class="col-md-6">
                 <label class="form-label small fw-semibold text-secondary">Số CCCD / Passport <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" th:field="*{idNumber}" placeholder="Nhập 12 số CCCD / Hộ chiếu" required/>
+                <input type="text" class="form-control" th:field="*{idNumber}" placeholder="9 hoặc 12 số CCCD / Passport"
+                       pattern="^([0-9]{9}|[0-9]{12}|[A-Za-z][0-9]{7,8})$" title="Nhập 9 hoặc 12 chữ số CCCD, hoặc số Passport hợp lệ" required/>
                 <div class="text-danger small mt-1" th:if="${#fields.hasErrors('idNumber')}" th:errors="*{idNumber}"></div>
             </div>
 
@@ -100,7 +102,8 @@
 
             <div class="col-md-6">
                 <label class="form-label small fw-semibold text-secondary">Mật khẩu <span class="text-danger">*</span></label>
-                <input type="password" class="form-control" th:field="*{password}" placeholder="Tối thiểu 6 ký tự" required/>
+                <input type="password" class="form-control" th:field="*{password}" placeholder="≥8 ký tự (Hoa, thường, số, đặc biệt)"
+                       minlength="8" title="Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt" required/>
                 <div class="text-danger small mt-1" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
             </div>
         </div>

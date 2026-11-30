@@ -3,11 +3,16 @@ package com.homestay.homestay.controller.api;
 import com.homestay.homestay.dto.sepay.SepayWebhookPayload;
 import com.homestay.homestay.entity.Booking;
 import com.homestay.homestay.entity.Invoice;
+import com.homestay.homestay.entity.User;
+import com.homestay.homestay.security.SecurityUserAdvice;
 import com.homestay.homestay.service.BookingService;
 import com.homestay.homestay.service.InvoiceService;
 import com.homestay.homestay.service.RealtimeEventService;
 import com.homestay.homestay.service.SepayPaymentService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -21,15 +26,30 @@ public class PaymentApiController {
     private final BookingService bookingService;
     private final InvoiceService invoiceService;
     private final RealtimeEventService realtimeEventService;
+    private final SecurityUserAdvice securityUserAdvice;
 
     public PaymentApiController(SepayPaymentService sepayPaymentService,
                                 BookingService bookingService,
                                 InvoiceService invoiceService,
-                                RealtimeEventService realtimeEventService) {
+                                RealtimeEventService realtimeEventService,
+                                SecurityUserAdvice securityUserAdvice) {
         this.sepayPaymentService = sepayPaymentService;
         this.bookingService = bookingService;
         this.invoiceService = invoiceService;
         this.realtimeEventService = realtimeEventService;
+        this.securityUserAdvice = securityUserAdvice;
+    }
+
+    private void assertCanAccessBooking(Booking booking) {
+        if (Boolean.TRUE.equals(securityUserAdvice.isStaffOrAdmin())) {
+            return;
+        }
+        User currentUser = securityUserAdvice.getCurrentUser();
+        if (currentUser == null || currentUser.getEmail() == null
+                || booking.getCustomer() == null || booking.getCustomer().getEmail() == null
+                || !booking.getCustomer().getEmail().equalsIgnoreCase(currentUser.getEmail())) {
+            throw new AccessDeniedException("Bạn không có quyền truy cập thông tin thanh toán của đơn đặt phòng này.");
+        }
     }
 
     @PostMapping("/sepay-webhook")
@@ -37,14 +57,22 @@ public class PaymentApiController {
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestBody SepayWebhookPayload payload) {
 
+        if (!sepayPaymentService.isValidApiKey(authHeader)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "success", false,
+                    "message", "Unauthorized: Thiếu hoặc sai SePay API Key"
+            ));
+        }
+
         boolean success = sepayPaymentService.processWebhook(payload, authHeader);
         return ResponseEntity.ok(Map.of(
                 "success", success,
-                "message", success ? "Xử lý giao dịch SePay thành công" : "Bỏ qua hoặc không khớp giao dịch"
+                "message", success ? "Xử lý giao dịch SePay thành công" : "Bỏ qua hoặc không khớp giao dịch / số tiền chưa đủ"
         ));
     }
 
     @GetMapping("/vietqr/{bookingId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ResponseEntity<Map<String, Object>> getVietQr(@PathVariable("bookingId") Long bookingId) {
         Booking booking = bookingService.findById(bookingId);
         BigDecimal roomTotal = invoiceService.calculateRoomTotal(booking);
@@ -72,6 +100,7 @@ public class PaymentApiController {
     @GetMapping("/status/{bookingId}")
     public ResponseEntity<Map<String, Object>> checkPaymentStatus(@PathVariable("bookingId") Long bookingId) {
         Booking booking = bookingService.findById(bookingId);
+        assertCanAccessBooking(booking);
         Invoice existingInvoice = invoiceService.findByBookingId(bookingId);
         boolean isPaid = existingInvoice != null
                 || "PAID".equalsIgnoreCase(booking.getStatus())
@@ -101,6 +130,7 @@ public class PaymentApiController {
     @PostMapping("/request-cash/{bookingId}")
     public ResponseEntity<Map<String, Object>> requestCashPayment(@PathVariable("bookingId") Long bookingId) {
         Booking booking = bookingService.findById(bookingId);
+        assertCanAccessBooking(booking);
         if (realtimeEventService != null) {
             String msg = String.format("Khách hàng %s (Đơn #%d - Phòng %s) chọn THANH TOÁN TIỀN MẶT tại quầy. Vui lòng thu tiền và bấm Xác nhận Thanh toán!",
                     booking.getCustomer().getFullName(),

@@ -20,6 +20,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -91,18 +92,43 @@ public class SepayPaymentService {
                 "&des=" + encodedContent;
     }
 
+    /**
+     * Xác thực Authorization header từ SePay Webhook theo chuẩn constant-time.
+     * Bắt buộc phải cấu hình sepay.api.key và request phải gửi đúng header "Apikey <key>" hoặc "Bearer <key>".
+     */
+    public boolean isValidApiKey(String apiKeyHeader) {
+        if (sepayApiKey == null || sepayApiKey.trim().isEmpty()) {
+            log.error("SePay Webhook bị từ chối: sepay.api.key chưa được cấu hình trên máy chủ!");
+            return false;
+        }
+        if (apiKeyHeader == null || apiKeyHeader.trim().isEmpty()) {
+            log.warn("SePay Webhook bị từ chối: Thiếu Authorization header.");
+            return false;
+        }
+        String trimmedHeader = apiKeyHeader.trim();
+        String providedKey;
+        if (trimmedHeader.regionMatches(true, 0, "Apikey ", 0, 7)) {
+            providedKey = trimmedHeader.substring(7).trim();
+        } else if (trimmedHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            providedKey = trimmedHeader.substring(7).trim();
+        } else {
+            log.warn("SePay Webhook bị từ chối: Định dạng Authorization header không hợp lệ.");
+            return false;
+        }
+
+        byte[] expectedBytes = sepayApiKey.trim().getBytes(StandardCharsets.UTF_8);
+        byte[] providedBytes = providedKey.getBytes(StandardCharsets.UTF_8);
+        boolean matched = MessageDigest.isEqual(expectedBytes, providedBytes);
+        if (!matched) {
+            log.warn("SePay Webhook bị từ chối: Sai API Key.");
+        }
+        return matched;
+    }
+
     @Transactional
     public boolean processWebhook(SepayWebhookPayload payload, String apiKeyHeader) {
-        // Kiểm tra API Key nếu đã cấu hình
-        if (sepayApiKey != null && !sepayApiKey.trim().isEmpty()) {
-            String expected = "Apikey " + sepayApiKey.trim();
-            String expectedBearer = "Bearer " + sepayApiKey.trim();
-            if (apiKeyHeader != null && !apiKeyHeader.trim().isEmpty()
-                    && !apiKeyHeader.trim().equalsIgnoreCase(expected)
-                    && !apiKeyHeader.trim().equalsIgnoreCase(expectedBearer)) {
-                log.warn("SePay Webhook: Sai API Key hoặc chưa được cấp quyền.");
-                return false;
-            }
+        if (!isValidApiKey(apiKeyHeader)) {
+            return false;
         }
 
         if (payload == null || !"in".equalsIgnoreCase(payload.getTransferType())) {
@@ -131,6 +157,23 @@ public class SepayPaymentService {
             if (optBooking.isPresent()) {
                 Booking booking = optBooking.get();
                 if ("CHECKED_IN".equals(booking.getStatus())) {
+                    BigDecimal roomTotal = invoiceService.calculateRoomTotal(booking);
+                    BigDecimal serviceTotal = invoiceService.calculateServiceTotal(booking);
+                    BigDecimal discountAmount = invoiceService.calculateDiscountAmount(booking, roomTotal, serviceTotal);
+                    if (roomTotal == null) roomTotal = BigDecimal.ZERO;
+                    if (serviceTotal == null) serviceTotal = BigDecimal.ZERO;
+                    if (discountAmount == null) discountAmount = BigDecimal.ZERO;
+                    BigDecimal grandTotal = roomTotal.add(serviceTotal).subtract(discountAmount);
+                    if (grandTotal.compareTo(BigDecimal.ZERO) < 0) {
+                        grandTotal = BigDecimal.ZERO;
+                    }
+
+                    if (payload.getTransferAmount() == null || payload.getTransferAmount().compareTo(grandTotal) < 0) {
+                        log.warn("SePay Webhook bị từ chối: Số tiền chuyển ({}) nhỏ hơn tổng cần thanh toán ({}) cho Booking #{}",
+                                payload.getTransferAmount(), grandTotal, bookingId);
+                        return false;
+                    }
+
                     Invoice invoice = invoiceService.checkOutAndCreateInvoice(bookingId, "QR SePay (MB Bank)");
                     invoice.setPaymentReference(payload.getReferenceCode() != null ? payload.getReferenceCode() : String.valueOf(payload.getId()));
                     invoiceRepository.save(invoice);
@@ -140,7 +183,7 @@ public class SepayPaymentService {
             }
         }
 
-        return true;
+        return false;
     }
 
     /**

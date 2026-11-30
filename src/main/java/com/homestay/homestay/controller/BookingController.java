@@ -8,6 +8,7 @@ import com.homestay.homestay.entity.Booking;
 import com.homestay.homestay.entity.BookingServiceItem;
 import com.homestay.homestay.entity.Invoice;
 import com.homestay.homestay.entity.User;
+import com.homestay.homestay.exception.BusinessException;
 import com.homestay.homestay.repository.CustomerRepository;
 import com.homestay.homestay.security.SecurityUserAdvice;
 import com.homestay.homestay.service.BookingService;
@@ -19,6 +20,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -58,6 +60,32 @@ public class BookingController {
         this.invoiceService = invoiceService;
         this.sepayPaymentService = sepayPaymentService;
         this.securityUserAdvice = securityUserAdvice;
+    }
+
+    private void assertCanAccessBooking(Booking booking) {
+        if (Boolean.TRUE.equals(securityUserAdvice.isStaffOrAdmin())) {
+            return;
+        }
+        User currentUser = securityUserAdvice.getCurrentUser();
+        if (currentUser == null || currentUser.getEmail() == null
+                || booking.getCustomer() == null || booking.getCustomer().getEmail() == null
+                || !booking.getCustomer().getEmail().equalsIgnoreCase(currentUser.getEmail())) {
+            throw new AccessDeniedException("Bạn không có quyền truy cập đơn đặt phòng của khách hàng khác.");
+        }
+    }
+
+    private void populateBookingFormModel(BookingDto dto, User currentUser, LocalDate today, Model model) {
+        model.addAttribute("title", "Tạo đơn đặt phòng mới");
+        LocalDate cIn = (dto.getCheckIn() != null && !dto.getCheckIn().isBefore(today)) ? dto.getCheckIn() : today;
+        LocalDate cOut = (dto.getCheckOut() != null && dto.getCheckOut().isAfter(cIn)) ? dto.getCheckOut() : cIn.plusDays(1);
+        model.addAttribute("today", today);
+        model.addAttribute("minCheckOut", cIn.plusDays(1));
+        model.addAttribute("availableRooms", roomService.findAvailableRooms(cIn, cOut));
+        if (currentUser != null && Boolean.TRUE.equals(securityUserAdvice.isCustomer())) {
+            model.addAttribute("availableVouchers", bookingService.findAvailableVouchersByEmail(currentUser.getEmail()));
+        } else {
+            model.addAttribute("availableVouchers", Collections.emptyList());
+        }
     }
 
     @GetMapping
@@ -172,30 +200,29 @@ public class BookingController {
         }
 
         if (result.hasErrors()) {
-            model.addAttribute("title", "Tạo đơn đặt phòng mới");
-            LocalDate cIn = (dto.getCheckIn() != null && !dto.getCheckIn().isBefore(today)) ? dto.getCheckIn() : today;
-            LocalDate cOut = (dto.getCheckOut() != null && dto.getCheckOut().isAfter(cIn)) ? dto.getCheckOut() : cIn.plusDays(1);
-            model.addAttribute("today", today);
-            model.addAttribute("minCheckOut", cIn.plusDays(1));
-            model.addAttribute("availableRooms", roomService.findAvailableRooms(cIn, cOut));
-            if (currentUser != null && Boolean.TRUE.equals(securityUserAdvice.isCustomer())) {
-                model.addAttribute("availableVouchers", bookingService.findAvailableVouchersByEmail(currentUser.getEmail()));
-            }
+            populateBookingFormModel(dto, currentUser, today, model);
             return "bookings/form";
         }
 
-        Booking created = bookingService.create(dto);
-        String checkInFormatted = created.getCheckIn().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        String checkOutFormatted = created.getCheckOut().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Đã gửi yêu cầu đặt phòng (Mã đơn #" + created.getId() + " - Phòng " + created.getRoom().getRoomNumber() + ", từ " + checkInFormatted + " đến " + checkOutFormatted + ")! " +
-                "Yêu cầu của quý khách đang chờ khách sạn xác nhận.");
-        return "redirect:/bookings";
+        try {
+            Booking created = bookingService.create(dto);
+            String checkInFormatted = created.getCheckIn().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            String checkOutFormatted = created.getCheckOut().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã gửi yêu cầu đặt phòng (Mã đơn #" + created.getId() + " - Phòng " + created.getRoom().getRoomNumber() + ", từ " + checkInFormatted + " đến " + checkOutFormatted + ")! " +
+                    "Yêu cầu của quý khách đang chờ khách sạn xác nhận.");
+            return "redirect:/bookings";
+        } catch (BusinessException ex) {
+            model.addAttribute("errorMessage", ex.getMessage());
+            populateBookingFormModel(dto, currentUser, today, model);
+            return "bookings/form";
+        }
     }
 
     @GetMapping("/{id}")
     public String detail(@PathVariable("id") Long id, Model model) {
         Booking booking = bookingService.findById(id);
+        assertCanAccessBooking(booking);
         List<BookingServiceItem> bookingServices = invoiceService.getBookingServices(id);
         Invoice invoice = invoiceService.findByBookingId(id);
 
@@ -232,9 +259,13 @@ public class BookingController {
 
     @PostMapping("/{id}/approve")
     public String approve(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        Booking approved = bookingService.approve(id);
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Đã CHẤP NHẬN yêu cầu đặt phòng #" + approved.getId() + " (Phòng " + approved.getRoom().getRoomNumber() + ")! Đã gửi thông báo đặt phòng thành công cho khách hàng.");
+        try {
+            Booking approved = bookingService.approve(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã CHẤP NHẬN yêu cầu đặt phòng #" + approved.getId() + " (Phòng " + approved.getRoom().getRoomNumber() + ")! Đã gửi thông báo đặt phòng thành công cho khách hàng.");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/bookings/" + id;
     }
 
@@ -243,33 +274,52 @@ public class BookingController {
                          @RequestParam(value = "reason", required = false) String reason,
                          @RequestParam(value = "discountPercent", defaultValue = "10") Integer discountPercent,
                          RedirectAttributes redirectAttributes) {
-        Booking rejected = bookingService.reject(id, reason, discountPercent);
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Đã TỪ CHỐI đơn #" + rejected.getId() + " và gửi thông báo kèm Mã giảm giá đền bù " +
-                rejected.getCompensationCode() + " (-" + rejected.getCompensationDiscount() + "%) cho khách hàng!");
+        try {
+            Booking rejected = bookingService.reject(id, reason, discountPercent);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã TỪ CHỐI đơn #" + rejected.getId() + " và gửi thông báo kèm Mã giảm giá đền bù " +
+                    rejected.getCompensationCode() + " (-" + rejected.getCompensationDiscount() + "%) cho khách hàng!");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/bookings/" + id;
     }
 
     @PostMapping("/{id}/check-in")
     public String checkIn(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        bookingService.checkIn(id);
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Đã xác nhận khách nhận phòng (Checked-in) thành công! Mục Thanh toán hiện đã được mở khóa.");
+        try {
+            bookingService.checkIn(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã xác nhận khách nhận phòng (Checked-in) thành công! Mục Thanh toán hiện đã được mở khóa.");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/bookings/" + id;
     }
 
     @PostMapping("/{id}/release-room")
     public String releaseRoom(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        Booking released = bookingService.completeCheckoutAndReleaseRoom(id);
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Đã hoàn tất trả phòng và chuyển Phòng " + released.getRoom().getRoomNumber() + " về trạng thái TRỐNG (AVAILABLE)! Lịch sử đã được lưu chi tiết.");
+        try {
+            Booking released = bookingService.completeCheckoutAndReleaseRoom(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã hoàn tất trả phòng và chuyển Phòng " + released.getRoom().getRoomNumber() + " về trạng thái TRỐNG (AVAILABLE)! Lịch sử đã được lưu chi tiết.");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/bookings/" + id;
     }
 
     @PostMapping("/{id}/cancel")
     public String cancel(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        bookingService.cancel(id);
-        redirectAttributes.addFlashAttribute("successMessage", "Đã hủy đơn đặt phòng!");
+        Booking booking = bookingService.findById(id);
+        assertCanAccessBooking(booking);
+        try {
+            bookingService.cancel(id);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã hủy đơn đặt phòng!");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/bookings/" + id;
+        }
         return "redirect:/bookings";
     }
 

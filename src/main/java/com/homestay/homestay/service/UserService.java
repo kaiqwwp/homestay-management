@@ -16,9 +16,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Service
 public class UserService {
+
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^(\\+84|0)[0-9]{9}$");
+    private static final Pattern ID_NUMBER_PATTERN = Pattern.compile("^([0-9]{9}|[0-9]{12}|[A-Za-z][0-9]{7,8})$");
+    private static final Pattern STRONG_PASSWORD_PATTERN =
+            Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$");
 
     private final UserRepository userRepository;
     private final CustomerRepository customerRepository;
@@ -58,6 +64,17 @@ public class UserService {
         }
         if (dto.getPassword() == null || dto.getPassword().trim().isEmpty()) {
             throw new BusinessException("Mật khẩu không được để trống khi tạo mới.");
+        }
+        if (!STRONG_PASSWORD_PATTERN.matcher(dto.getPassword().trim()).matches()) {
+            throw new BusinessException("Mật khẩu phải tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.");
+        }
+        if (dto.getPhone() != null && !dto.getPhone().trim().isEmpty()
+                && !PHONE_PATTERN.matcher(dto.getPhone().trim()).matches()) {
+            throw new BusinessException("Số điện thoại không hợp lệ (phải gồm 10 chữ số bắt đầu bằng 0 hoặc +84).");
+        }
+        if (dto.getIdNumber() != null && !dto.getIdNumber().trim().isEmpty()
+                && !ID_NUMBER_PATTERN.matcher(dto.getIdNumber().trim()).matches()) {
+            throw new BusinessException("Số CCCD / Passport không hợp lệ (9 hoặc 12 chữ số, hoặc Passport VD: C1234567).");
         }
 
         User user = new User();
@@ -137,8 +154,14 @@ public class UserService {
         if (phone == null || phone.trim().isEmpty()) {
             throw new BusinessException("Số điện thoại không được để trống.");
         }
+        if (!PHONE_PATTERN.matcher(phone.trim()).matches()) {
+            throw new BusinessException("Số điện thoại không hợp lệ (phải gồm 10 chữ số bắt đầu bằng 0 hoặc +84).");
+        }
         if (idNumber == null || idNumber.trim().isEmpty()) {
             throw new BusinessException("Số CCCD / Passport không được để trống.");
+        }
+        if (!ID_NUMBER_PATTERN.matcher(idNumber.trim()).matches()) {
+            throw new BusinessException("Số CCCD / Passport không hợp lệ (9 hoặc 12 chữ số, hoặc Passport VD: C1234567).");
         }
         if (email == null || email.trim().isEmpty()) {
             throw new BusinessException("Email không được để trống.");
@@ -150,6 +173,9 @@ public class UserService {
         user.setEmail(email.trim());
 
         if (newPassword != null && !newPassword.trim().isEmpty() && !"GOOGLE".equalsIgnoreCase(user.getAuthProvider())) {
+            if (!STRONG_PASSWORD_PATTERN.matcher(newPassword.trim()).matches()) {
+                throw new BusinessException("Mật khẩu mới phải tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.");
+            }
             user.setPassword(passwordEncoder.encode(newPassword.trim()));
         }
 

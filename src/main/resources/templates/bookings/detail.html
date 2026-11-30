@@ -610,7 +610,7 @@
             if (submitBtn) submitBtn.disabled = true;
             fetch('/api/bookings/' + currentBookingId + '/services', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ serviceId: serviceId, quantity: quantity })
             })
             .then(res => res.json())
@@ -631,7 +631,8 @@
     function deleteBookingService(bsId) {
         if (!confirm('Bạn có chắc muốn xóa dịch vụ này?')) return;
         fetch('/api/bookings/' + currentBookingId + '/services/' + bsId, {
-            method: 'DELETE'
+            method: 'DELETE',
+            headers: getCsrfHeaders()
         })
         .then(res => res.json())
         .then(data => applyBookingServicesResponse(data))
@@ -664,7 +665,10 @@
         const btn = document.getElementById('btnRequestCash');
         const statusEl = document.getElementById('cashRequestStatus');
         if (btn) btn.disabled = true;
-        fetch('/api/payment/request-cash/' + currentBookingId, { method: 'POST' })
+        fetch('/api/payment/request-cash/' + currentBookingId, {
+            method: 'POST',
+            headers: getCsrfHeaders()
+        })
             .then(res => res.json())
             .then(data => {
                 if (statusEl) {
