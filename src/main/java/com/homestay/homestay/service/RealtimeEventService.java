@@ -109,6 +109,7 @@ public class RealtimeEventService {
             message = "Đơn #" + booking.getId() + " - " + customerName + " (Phòng " + roomNumber + ")";
         }
         payload.put("message", message);
+        payload.put("customerMessage", buildCustomerMessage(eventType, booking, roomNumber, checkInStr, checkOutStr));
 
         // Đính kèm số liệu thống kê Dashboard thời gian thực
         try {
@@ -152,6 +153,31 @@ public class RealtimeEventService {
         }
 
         broadcast("customer-event", payload);
+    }
+
+    private String buildCustomerMessage(String eventType, Booking booking, String roomNumber, String checkInStr, String checkOutStr) {
+        if (eventType == null) return null;
+        return switch (eventType) {
+            case "BOOKING_APPROVED" ->
+                    String.format("Đơn đặt Phòng %s (%s - %s) của bạn đã được xác nhận. Hẹn gặp bạn!", roomNumber, checkInStr, checkOutStr);
+            case "BOOKING_REJECTED" -> {
+                String voucherPart = (booking.getCompensationCode() != null && !booking.getCompensationCode().isBlank())
+                        ? String.format(" Bạn được tặng mã ưu đãi %s (-%d%%) cho lần đặt tiếp theo.",
+                                booking.getCompensationCode(),
+                                booking.getCompensationDiscount() != null ? booking.getCompensationDiscount() : 5)
+                        : "";
+                yield String.format("Rất tiếc, đơn đặt Phòng %s chưa thể thực hiện.%s", roomNumber, voucherPart);
+            }
+            case "BOOKING_CHECKED_IN" ->
+                    String.format("Chào mừng bạn nhận Phòng %s! Chúc bạn có kỳ nghỉ thật thoải mái tại Homestay Pro.", roomNumber);
+            case "BOOKING_PAID" ->
+                    String.format("Cảm ơn bạn đã thanh toán thành công hóa đơn cho Phòng %s (Đơn #%d).", roomNumber, booking.getId());
+            case "BOOKING_CHECKED_OUT" ->
+                    String.format("Cảm ơn bạn đã lưu trú tại Homestay Pro (Phòng %s). Hẹn gặp lại bạn!", roomNumber);
+            case "BOOKING_CANCELLED" ->
+                    String.format("Đơn đặt Phòng %s (#%d) của bạn đã được hủy.", roomNumber, booking.getId());
+            default -> null; // Không gửi thông báo nội bộ (BOOKING_CREATED, BOOKING_CASH_REQUEST) lại cho khách hàng
+        };
     }
 
     private String mapStatusLabel(String status) {

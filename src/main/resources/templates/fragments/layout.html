@@ -582,8 +582,9 @@
                 const bookingEmail = (b.customerEmail || '').toLowerCase();
                 const isMyBooking = currentUserEmail && bookingEmail && currentUserEmail === bookingEmail;
 
-                // 1. Hiển thị Toast thông báo & thêm vào chuông cho Admin/Nhân viên hoặc đúng Khách hàng sở hữu đơn
-                if (bellBtn && (isStaffOrAdminUser || isMyBooking)) {
+                // 1. Hiển thị Toast thông báo & thêm vào chuông theo đúng vai trò (Admin/Lễ tân vs Khách hàng)
+                const displayMsg = isStaffOrAdminUser ? data.message : data.customerMessage;
+                if (bellBtn && displayMsg && (isStaffOrAdminUser || isMyBooking)) {
                     unreadCount++;
                     if (badgeEl) {
                         badgeEl.textContent = unreadCount;
@@ -601,12 +602,12 @@
                                 <span class="badge bg-primary">#${b.id || ''}</span>
                                 <small class="text-muted" style="font-size:0.7rem;">${data.timestamp || 'Vừa xong'}</small>
                             </div>
-                            <div class="fw-semibold text-dark">${data.message || ''}</div>
+                            <div class="fw-semibold text-dark">${displayMsg}</div>
                         `;
                         listEl.prepend(item);
                     }
 
-                    showRealtimeToast(data);
+                    showRealtimeToast(data, displayMsg);
                 }
 
                 // 2. Cập nhật trực tiếp bảng Đơn đặt phòng (/bookings) KHÔNG CẦN RELOAD
@@ -621,8 +622,9 @@
                 updateRoomCardsRealtime(data);
             }
 
-            function showRealtimeToast(data) {
+            function showRealtimeToast(data, customDisplayMsg) {
                 const b = data.booking || {};
+                const bodyText = customDisplayMsg || data.message || '';
                 let headerBg = 'bg-primary text-white';
                 let titleText = 'Yêu cầu đặt phòng mới';
                 if (data.eventType === 'BOOKING_APPROVED') {
@@ -659,7 +661,7 @@
                         <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast"></button>
                     </div>
                     <div class="toast-body bg-white text-dark">
-                        <div class="mb-2">${data.message || ''}</div>
+                        <div class="mb-2">${bodyText}</div>
                         ${b.compensationCode ? `<div class="p-2 mb-2 rounded bg-warning bg-opacity-25 border border-warning small">🎁 Mã đền bù: <strong class="text-danger">${b.compensationCode}</strong> (Giảm ${b.compensationDiscount}%)</div>` : ''}
                         ${b.id ? `<div class="text-end"><a href="/bookings/${b.id}" class="btn btn-sm btn-primary rounded-pill px-3">Xem đơn #${b.id}</a></div>` : ''}
                     </div>

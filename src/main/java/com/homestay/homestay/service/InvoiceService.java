@@ -187,11 +187,11 @@ public class InvoiceService {
         if (realtimeEventService != null) {
             String msg;
             if ("PAID".equals(booking.getStatus())) {
-                msg = String.format("Đã thanh toán đơn #%d: Phòng %s đã đổi sang trạng thái ĐÃ THANH TOÁN (Sẽ tự động về Trống khi hết hạn ngày %s)",
-                        booking.getId(), room.getRoomNumber(), booking.getCheckOut());
+                msg = String.format("Đơn #%d (Phòng %s) đã thanh toán thành công.",
+                        booking.getId(), room.getRoomNumber());
                 realtimeEventService.publishBookingEvent("BOOKING_PAID", booking, msg);
             } else {
-                msg = String.format("Thanh toán & Trả phòng #%d: Phòng %s hiện đã TRỐNG (AVAILABLE) và lưu lịch sử.",
+                msg = String.format("Đơn #%d (Phòng %s) đã thanh toán và hoàn tất trả phòng.",
                         booking.getId(), room.getRoomNumber());
                 realtimeEventService.publishBookingEvent("BOOKING_CHECKED_OUT", booking, msg);
             }

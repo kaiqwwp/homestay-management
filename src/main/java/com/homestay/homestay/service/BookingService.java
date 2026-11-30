@@ -263,10 +263,10 @@ public class BookingService {
 
         Booking saved = bookingRepository.save(booking);
         if (realtimeEventService != null) {
-            String msg = String.format("Đã xác nhận Check-in đơn #%d: Khách %s đã nhận Phòng %s (Đã mở khóa thanh toán)",
-                    saved.getId(),
+            String msg = String.format("Khách %s đã nhận Phòng %s (Đơn #%d).",
                     saved.getCustomer().getFullName(),
-                    room.getRoomNumber());
+                    room.getRoomNumber(),
+                    saved.getId());
             realtimeEventService.publishBookingEvent("BOOKING_CHECKED_IN", saved, msg);
         }
         return saved;
@@ -290,7 +290,7 @@ public class BookingService {
 
         Booking saved = bookingRepository.save(booking);
         if (realtimeEventService != null) {
-            String msg = String.format("Hoàn tất lưu trú đơn #%d: Phòng %s đã chuyển về trạng thái TRỐNG (AVAILABLE) và lưu lịch sử.",
+            String msg = String.format("Hoàn tất trả phòng đơn #%d: Phòng %s đã sẵn sàng đón khách mới.",
                     saved.getId(),
                     room.getRoomNumber());
             realtimeEventService.publishBookingEvent("BOOKING_CHECKED_OUT", saved, msg);
