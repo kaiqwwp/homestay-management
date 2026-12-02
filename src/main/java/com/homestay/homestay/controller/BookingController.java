@@ -81,6 +81,9 @@ public class BookingController {
         model.addAttribute("today", today);
         model.addAttribute("minCheckOut", cIn.plusDays(1));
         model.addAttribute("availableRooms", roomService.findAvailableRooms(cIn, cOut));
+        model.addAttribute("sepayBankName", sepayPaymentService.getBankName());
+        model.addAttribute("sepayBankAccount", sepayPaymentService.getBankAccount());
+        model.addAttribute("sepayAccountName", sepayPaymentService.getAccountName());
         if (currentUser != null && Boolean.TRUE.equals(securityUserAdvice.isCustomer())) {
             model.addAttribute("availableVouchers", bookingService.findAvailableVouchersByEmail(currentUser.getEmail()));
         } else {
@@ -158,6 +161,9 @@ public class BookingController {
         model.addAttribute("today", today);
         model.addAttribute("minCheckOut", checkIn.plusDays(1));
         model.addAttribute("availableRooms", roomService.findAvailableRooms(checkIn, checkOut));
+        model.addAttribute("sepayBankName", sepayPaymentService.getBankName());
+        model.addAttribute("sepayBankAccount", sepayPaymentService.getBankAccount());
+        model.addAttribute("sepayAccountName", sepayPaymentService.getAccountName());
         return "bookings/form";
     }
 
@@ -232,9 +238,9 @@ public class BookingController {
             } else {
                 redirectAttributes.addFlashAttribute("successMessage",
                         "Đã gửi yêu cầu đặt phòng (Mã đơn #" + created.getId() + " - Phòng " + created.getRoom().getRoomNumber()
-                                + ", từ " + checkInFormatted + " đến " + checkOutFormatted + ")! Yêu cầu đang chờ khách sạn xác nhận. Tiền cọc 5% giá phòng: "
-                                + String.format("%,.0f", created.getDepositAmount()) + " đ.");
-                return "redirect:/bookings/" + created.getId();
+                                + ", từ " + checkInFormatted + " đến " + checkOutFormatted + ")! Vui lòng quét mã QR SePay bên dưới để hoàn tất đặt cọc 5% ("
+                                + String.format("%,.0f", created.getDepositAmount()) + " đ).");
+                return "redirect:/bookings/" + created.getId() + "#depositQrSection";
             }
         } catch (BusinessException ex) {
             model.addAttribute("errorMessage", ex.getMessage());

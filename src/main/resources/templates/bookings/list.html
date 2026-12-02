@@ -201,6 +201,13 @@
                                     <i class="bi bi-eye"></i> Chi tiết
                                 </a>
 
+                                <!-- Nút mở nhanh mã QR SePay đặt cọc 5% cho Khách hàng khi chưa cọc -->
+                                <a th:if="${isCustomer and (b.depositPaid == null or !b.depositPaid) and (b.status == 'PENDING' or b.status == 'BOOKED' or b.status == 'CHECKED_IN')}"
+                                   th:href="@{/bookings/{id}#depositQrSection(id=${b.id})}"
+                                   class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill me-1" title="Quét mã QR SePay đặt cọc 5%">
+                                    <i class="bi bi-qr-code-scan me-1"></i>Đặt cọc 5% (QR)
+                                </a>
+
                                 <!-- 1. Nút Chấp nhận & Từ chối khi đơn đang PENDING (Chỉ dành cho Admin / Staff) -->
                                 <form th:if="${b.status == 'PENDING' and isStaffOrAdmin}" th:action="@{/bookings/{id}/approve(id=${b.id})}" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-sm btn-success rounded-pill me-1" title="Chấp nhận yêu cầu đặt phòng">

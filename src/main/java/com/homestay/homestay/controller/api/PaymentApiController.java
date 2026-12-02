@@ -110,6 +110,19 @@ public class PaymentApiController {
                 || "PAID".equalsIgnoreCase(booking.getStatus())
                 || "CHECKED_OUT".equalsIgnoreCase(booking.getStatus());
 
+        boolean depositPaid = Boolean.TRUE.equals(booking.getDepositPaid());
+        if (!depositPaid && ("PENDING".equalsIgnoreCase(booking.getStatus())
+                || "BOOKED".equalsIgnoreCase(booking.getStatus())
+                || "CHECKED_IN".equalsIgnoreCase(booking.getStatus()))) {
+            BigDecimal reqDep = (booking.getDepositAmount() != null && booking.getDepositAmount().compareTo(BigDecimal.ZERO) > 0)
+                    ? booking.getDepositAmount()
+                    : bookingService.calculateRequiredDeposit(booking.getRoom(), booking.getCheckIn(), booking.getCheckOut());
+            depositPaid = sepayPaymentService.checkDepositTransactionFromSepayApi(bookingId, reqDep);
+            if (depositPaid) {
+                booking = bookingService.findById(bookingId);
+            }
+        }
+
         if (!isPaid && "CHECKED_IN".equalsIgnoreCase(booking.getStatus())) {
             BigDecimal roomTotal = invoiceService.calculateRoomTotal(booking);
             BigDecimal serviceTotal = invoiceService.calculateServiceTotal(booking);

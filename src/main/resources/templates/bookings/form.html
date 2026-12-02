@@ -156,6 +156,27 @@
                         <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
                         Tiền cọc bằng <strong>5% giá trị tiền phòng ban đầu</strong>. Sau khi hoàn thành lưu trú, quý khách chỉ thanh toán nốt <strong>phần còn lại + dịch vụ phát sinh</strong>. Nếu <strong>hủy phòng</strong> sau khi đã đặt cọc, quý khách sẽ <strong>mất 5% tiền cọc</strong> này.
                     </div>
+
+                    <!-- Khung QR SePay đặt cọc 5% hiển thị trực tiếp ngay khi chọn phòng -->
+                    <div id="formDepositQrBox" class="mt-3 p-3 bg-white rounded-3 border border-primary d-none"
+                         th:attr="data-bank=${sepayBankName},data-acc=${sepayBankAccount},data-acc-name=${sepayAccountName}">
+                        <div class="row align-items-center g-3">
+                            <div class="col-sm-4 text-center">
+                                <img id="formDepositQrImg" src="" alt="QR SePay Đặt cọc 5%" class="img-fluid rounded border p-1" style="max-width: 155px;"/>
+                            </div>
+                            <div class="col-sm-8 small">
+                                <div class="fw-bold text-primary mb-1">
+                                    <i class="bi bi-qr-code-scan me-1"></i>Mã QR SePay đặt cọc 5% (<span th:text="${sepayBankName}">MBBank</span>)
+                                </div>
+                                <div>Số tài khoản: <strong class="font-monospace" th:text="${sepayBankAccount}"></strong></div>
+                                <div>Chủ tài khoản: <strong th:text="${sepayAccountName}"></strong></div>
+                                <div>Số tiền đặt cọc (5%): <strong id="formDepositQrAmount" class="text-danger fs-6">0 đ</strong></div>
+                                <div class="text-muted mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>Sau khi bấm <strong>Đặt phòng ngay</strong>, hệ thống sẽ tạo mã nội dung chuyển khoản riêng (<code>COC#mã_đơn</code>) và tự động xác nhận ngay khi nhận được chuyển khoản.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Mã giảm giá đền bù (nếu có) -->
@@ -332,6 +353,22 @@
         if (depositEl) depositEl.textContent = fmt(deposit5);
         if (remainingEl) remainingEl.textContent = fmt(remaining95);
         if (switchAmtEl) switchAmtEl.textContent = fmt(deposit5);
+
+        // Cập nhật xem trước mã QR SePay đặt cọc 5% ngay trên form đặt phòng
+        const qrBox = document.getElementById('formDepositQrBox');
+        const qrImg = document.getElementById('formDepositQrImg');
+        const qrAmt = document.getElementById('formDepositQrAmount');
+        if (qrBox && qrImg) {
+            if (deposit5 > 0) {
+                const bank = encodeURIComponent(qrBox.dataset.bank || 'MBBank');
+                const acc = encodeURIComponent(qrBox.dataset.acc || '');
+                qrImg.src = `https://qr.sepay.vn/img?acc=${acc}&bank=${bank}&amount=${deposit5}&des=DATCOC`;
+                if (qrAmt) qrAmt.textContent = fmt(deposit5);
+                qrBox.classList.remove('d-none');
+            } else {
+                qrBox.classList.add('d-none');
+            }
+        }
     }
 
     checkInEl.addEventListener('change', () => { updateAvailableRooms(true); updateDepositPreview(); });

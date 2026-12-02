@@ -288,4 +288,66 @@ public class SepayPaymentService {
         }
         return false;
     }
+
+    /**
+     * Chủ động kiểm tra giao dịch ĐẶT CỌC 5% (nội dung COC<bookingId>) từ SePay User API
+     */
+    @Transactional
+    public boolean checkDepositTransactionFromSepayApi(Long bookingId, BigDecimal expectedDeposit) {
+        if (sepayApiKey == null || sepayApiKey.trim().isEmpty()) {
+            return false;
+        }
+        Optional<Booking> optBooking = bookingRepository.findById(bookingId);
+        if (optBooking.isEmpty()) {
+            return false;
+        }
+        Booking booking = optBooking.get();
+        if (Boolean.TRUE.equals(booking.getDepositPaid())) {
+            return true;
+        }
+        if (!"PENDING".equalsIgnoreCase(booking.getStatus())
+                && !"BOOKED".equalsIgnoreCase(booking.getStatus())
+                && !"CHECKED_IN".equalsIgnoreCase(booking.getStatus())) {
+            return false;
+        }
+
+        try {
+            String url = "https://my.sepay.vn/userapi/transactions/list?account_number="
+                    + URLEncoder.encode(bankAccount.trim(), StandardCharsets.UTF_8) + "&limit=20";
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Authorization", "Bearer " + sepayApiKey.trim())
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(5))
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 && response.body() != null) {
+                JsonNode root = objectMapper.readTree(response.body());
+                JsonNode transactions = root.path("transactions");
+                if (transactions.isArray()) {
+                    Pattern pattern = Pattern.compile("(?i)COC[\\s\\-_]*0*" + bookingId + "(?!\\d)");
+                    double minAmt = expectedDeposit != null ? expectedDeposit.doubleValue() : 0.0;
+
+                    for (JsonNode tx : transactions) {
+                        String txContent = tx.path("transaction_content").asText("");
+                        double amountIn = tx.path("amount_in").asDouble(0.0);
+
+                        if (pattern.matcher(txContent).find() && amountIn >= minAmt && amountIn > 0) {
+                            booking.setDepositPaid(true);
+                            booking.setDepositPaidAt(java.time.LocalDateTime.now());
+                            booking.setDepositForfeited(false);
+                            bookingRepository.save(booking);
+                            log.info("SePay API Polling: Đã xác nhận giao dịch cọc 5% cho Booking #{}!", bookingId);
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("Không thể truy vấn SePay API cho cọc 5%: {}", ex.getMessage());
+        }
+        return false;
+    }
 }

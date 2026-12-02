@@ -235,7 +235,7 @@
             <!-- Right Column: Deposit 5%, Services & Payment / Status -->
             <div class="col-12 col-lg-7">
                 <!-- Card Chính sách & Trạng thái Đặt cọc 5% -->
-                <div class="card card-custom p-4 mb-4 shadow-sm"
+                <div id="depositQrSection" class="card card-custom p-4 mb-4 shadow-sm"
                      th:classappend="${depositForfeited ? 'border-danger border-2' : (depositPaid ? 'border-success border-2' : 'border-warning border-2')}">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <h5 class="fw-bold mb-0 text-dark">
@@ -277,18 +277,49 @@
                             <i class="bi bi-info-circle-fill text-primary me-1"></i>
                             Áp dụng cho toàn bộ phương thức đặt phòng: Đặt cọc <strong>5% giá trị phòng ban đầu</strong>. Khi trả phòng chỉ cần thanh toán phần còn lại + dịch vụ phát sinh. <strong>Hủy phòng sau khi đã đặt cọc sẽ mất 5% tiền cọc.</strong>
                         </p>
-                        <!-- QR đặt cọc 5% cho khách hàng -->
-                        <div th:if="${isCustomer}" class="p-3 rounded-3 bg-light border mt-2">
+                        <!-- QR đặt cọc 5% SePay (Hiển thị trực tiếp cho khách hàng quét mã hoặc lễ tân đưa khách quét) -->
+                        <div class="p-3 rounded-3 bg-light border border-primary border-opacity-50 mt-2">
                             <div class="row align-items-center g-3">
-                                <div class="col-sm-4 text-center">
-                                    <img th:src="${sepayDepositQrUrl}" alt="QR Đặt cọc 5%" class="img-fluid rounded border bg-white p-1" style="max-width: 150px;"/>
+                                <div class="col-sm-5 text-center">
+                                    <div class="bg-white p-2 rounded-3 shadow-sm d-inline-block border">
+                                        <img th:src="${sepayDepositQrUrl}" alt="QR SePay Đặt cọc 5%" class="img-fluid rounded" style="max-width: 185px;"/>
+                                    </div>
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-phone me-1"></i>Quét bằng App ngân hàng bất kỳ
+                                    </div>
                                 </div>
-                                <div class="col-sm-8 small">
-                                    <div class="fw-bold text-primary mb-1"><i class="bi bi-qr-code-scan me-1"></i>Quét mã VietQR đặt cọc 5% ngay</div>
-                                    <div>Ngân hàng: <strong th:text="${sepayBankName}">MBBank</strong> &bull; STK: <strong class="font-monospace" th:text="${sepayBankAccount}"></strong></div>
-                                    <div>Chủ TK: <strong th:text="${sepayAccountName}"></strong></div>
-                                    <div>Số tiền cọc: <strong class="text-danger" th:text="${#numbers.formatDecimal(requiredDeposit, 0, 'COMMA', 0, 'POINT')} + ' đ'"></strong></div>
-                                    <div>Nội dung CK: <span class="badge bg-warning text-dark font-monospace" th:text="${sepayDepositTransferContent}">COC1</span></div>
+                                <div class="col-sm-7 small">
+                                    <div class="fw-bold text-primary fs-6 mb-2"><i class="bi bi-qr-code-scan me-1"></i>Quét mã VietQR SePay đặt cọc 5%</div>
+                                    <div class="p-2 bg-white rounded border mb-2">
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">Ngân hàng:</span>
+                                            <strong class="text-primary" th:text="${sepayBankName}">MBBank</strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">Số tài khoản:</span>
+                                            <strong class="font-monospace" th:text="${sepayBankAccount}"></strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">Chủ tài khoản:</span>
+                                            <strong th:text="${sepayAccountName}"></strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">Số tiền cọc (5%):</span>
+                                            <strong class="text-danger fs-6" th:text="${#numbers.formatDecimal(requiredDeposit, 0, 'COMMA', 0, 'POINT')} + ' đ'"></strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center pt-1">
+                                            <span class="text-muted">Nội dung CK (bắt buộc):</span>
+                                            <span class="badge bg-warning text-dark font-monospace fs-6" th:text="${sepayDepositTransferContent}">COC1</span>
+                                        </div>
+                                    </div>
+                                    <div id="depositPollingBox" class="alert alert-info py-2 px-3 small mb-2 d-flex align-items-center">
+                                        <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                                        <span id="depositPollingText">Đang chờ chuyển khoản cọc 5%... Tự động xác nhận ngay khi nhận tiền.</span>
+                                    </div>
+                                    <button type="button" class="btn btn-primary btn-sm w-100 rounded-pill fw-semibold"
+                                            onclick="checkDepositPaymentNow(false)">
+                                        <i class="bi bi-arrow-repeat me-1"></i>Tôi đã chuyển khoản cọc 5% - Kiểm tra ngay
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -779,6 +810,35 @@
 
     // Tự động kiểm tra trạng thái thanh toán mỗi 3 giây (cả khi khách quét QR SePay hoặc khi Admin bấm xác nhận Tiền mặt)
     setInterval(() => checkSepayPaymentNow(true), 3000);
+</script>
+
+<!-- Tự động kiểm tra trạng thái ĐẶT CỌC 5% qua SePay mỗi 3 giây khi đơn chưa cọc -->
+<script th:if="${!depositPaid and !depositForfeited and (booking.status == 'PENDING' or booking.status == 'BOOKED' or booking.status == 'CHECKED_IN')}" th:inline="javascript">
+    const depositBookingId = /*[[${booking.id}]]*/ 0;
+
+    function checkDepositPaymentNow(isAutoPoll) {
+        const textEl = document.getElementById('depositPollingText');
+        const boxEl = document.getElementById('depositPollingBox');
+        if (!isAutoPoll && textEl) {
+            textEl.textContent = 'Đang kiểm tra giao dịch đặt cọc 5% trên SePay MB Bank...';
+        }
+        fetch('/api/payment/status/' + depositBookingId)
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.depositPaid) {
+                    if (boxEl) {
+                        boxEl.className = 'alert alert-success py-2 px-3 small mb-2';
+                        boxEl.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i><strong>Đã xác nhận đặt cọc 5%!</strong> Đang cập nhật lại hóa đơn...';
+                    }
+                    setTimeout(() => window.location.reload(), 800);
+                } else if (!isAutoPoll && textEl) {
+                    textEl.textContent = 'Chưa thấy giao dịch cọc khớp nội dung. Hệ thống vẫn tự động kiểm tra mỗi 3 giây...';
+                }
+            })
+            .catch(() => {});
+    }
+
+    setInterval(() => checkDepositPaymentNow(true), 3000);
 </script>
 </body>
 </html>
