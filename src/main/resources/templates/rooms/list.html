@@ -141,8 +141,11 @@
                                 <a th:href="@{/rooms/{id}/edit(id=${room.id})}" class="btn btn-sm btn-outline-primary rounded-pill px-2" title="Chỉnh sửa">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-                                <form th:action="@{/rooms/{id}/delete(id=${room.id})}" method="post"
-                                      onsubmit="return confirm('Bạn có chắc chắn muốn xóa phòng này?');" class="d-inline">
+                                <form th:action="@{/rooms/{id}/delete(id=${room.id})}" method="post" class="d-inline"
+                                      data-confirm-title="Xác nhận xóa phòng"
+                                      data-confirm-message="Bạn có chắc chắn muốn xóa phòng này khỏi hệ thống?"
+                                      data-confirm-btn="Xóa phòng"
+                                      data-confirm-variant="danger">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Xóa">
                                         <i class="bi bi-trash"></i>
                                     </button>

@@ -225,7 +225,10 @@
 
                                 <!-- 2. Đến ngày Check-in: Nút Confirm Checked-in khi đơn đã được chấp nhận (BOOKED) -->
                                 <form th:if="${b.status == 'BOOKED' and isStaffOrAdmin}" th:action="@{/bookings/{id}/check-in(id=${b.id})}" method="post" class="d-inline"
-                                      onsubmit="return confirm('Xác nhận khách hàng đã nhận phòng (Checked-in)? Sau khi xác nhận, chức năng Thanh toán sẽ được mở khóa.');">
+                                      data-confirm-title="Xác nhận Check-in (Nhận phòng)"
+                                      data-confirm-message="Xác nhận khách hàng đã nhận phòng (Checked-in)? Sau khi xác nhận, chức năng Thanh toán sẽ được mở khóa."
+                                      data-confirm-btn="Xác nhận Check-in"
+                                      data-confirm-variant="primary">
                                     <button type="submit" class="btn btn-sm btn-primary rounded-pill me-1">
                                         <i class="bi bi-box-arrow-in-right"></i> Confirm Check-in
                                     </button>
@@ -243,7 +246,10 @@
 
                                 <!-- 4. Khi đã PAID: Nút giải phóng phòng về Trống (hoặc tự động khi hết hạn ngày) -->
                                 <form th:if="${b.status == 'PAID' and isStaffOrAdmin}" th:action="@{/bookings/{id}/release-room(id=${b.id})}" method="post" class="d-inline"
-                                      onsubmit="return confirm('Xác nhận khách đã trả phòng và chuyển phòng này về trạng thái TRỐNG?');">
+                                      data-confirm-title="Giải phóng phòng về Trống"
+                                      data-confirm-message="Xác nhận khách đã trả phòng và chuyển phòng này về trạng thái TRỐNG?"
+                                      data-confirm-btn="Chuyển về Trống"
+                                      data-confirm-variant="success">
                                     <button type="submit" class="btn btn-sm btn-outline-success rounded-pill me-1">
                                         <i class="bi bi-door-open"></i> Chuyển về Trống
                                     </button>
@@ -251,8 +257,8 @@
 
                                 <!-- Nút Hủy đơn khi đơn đang PENDING hoặc BOOKED (Cảnh báo mất 5% nếu đã đặt cọc) -->
                                 <form th:if="${(b.status == 'PENDING' or b.status == 'BOOKED') and (isCustomer or isStaffOrAdmin)}" th:action="@{/bookings/{id}/cancel(id=${b.id})}" method="post" class="d-inline"
-                                      th:attr="data-deposit-paid=${b.depositPaid != null and b.depositPaid}"
-                                      onsubmit="return confirmCancelBooking(this);">
+                                      data-confirm-cancel="true"
+                                      th:attr="data-deposit-paid=${b.depositPaid != null and b.depositPaid}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
                                         <i class="bi bi-x-circle"></i> Hủy
                                     </button>

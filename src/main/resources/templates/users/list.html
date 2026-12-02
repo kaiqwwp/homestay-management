@@ -65,7 +65,10 @@
                                     <i class="bi bi-pencil"></i> Sửa
                                 </a>
                                 <form th:if="${u.username != 'admin'}" th:action="@{/users/{id}/delete(id=${u.id})}" method="post" class="d-inline"
-                                      onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản này?');">
+                                      data-confirm-title="Xác nhận xóa tài khoản"
+                                      data-confirm-message="Bạn có chắc chắn muốn xóa tài khoản người dùng này?"
+                                      data-confirm-btn="Xóa tài khoản"
+                                      data-confirm-variant="danger">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
                                         <i class="bi bi-trash"></i> Xóa
                                     </button>

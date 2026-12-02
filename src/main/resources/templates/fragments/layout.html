@@ -463,6 +463,33 @@
         </div>
     </div>
 
+    <!-- Hộp thoại Xác nhận (Confirm Box) hiện đại dùng chung toàn hệ thống (thay thế hoàn toàn popup JS native) -->
+    <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-labelledby="globalConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+                <div class="modal-body p-4 text-center">
+                    <div id="globalConfirmIconWrap"
+                         class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary"
+                         style="width: 64px; height: 64px; font-size: 1.75rem;">
+                        <i id="globalConfirmIcon" class="bi bi-question-circle-fill"></i>
+                    </div>
+                    <h5 id="globalConfirmTitle" class="fw-bold text-dark mb-2">Xác nhận thao tác</h5>
+                    <p id="globalConfirmMessage" class="text-muted small mb-4" style="line-height: 1.55;">
+                        Bạn có chắc chắn muốn thực hiện thao tác này?
+                    </p>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-light border rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
+                            Hủy bỏ
+                        </button>
+                        <button type="button" id="globalConfirmOkBtn" class="btn btn-primary rounded-pill px-4 fw-semibold shadow-sm">
+                            Xác nhận
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function escapeHtml(str) {
@@ -493,12 +520,103 @@
             return '';
         }
 
-        function confirmCancelBooking(formEl) {
-            const hasDeposit = formEl && formEl.getAttribute('data-deposit-paid') === 'true';
-            return confirm(hasDeposit
-                ? 'Đơn này ĐÃ ĐẶT CỌC 5%. Nếu hủy phòng, khách hàng sẽ MẤT 5% tiền cọc này theo chính sách! Bạn có chắc chắn muốn hủy?'
-                : 'Bạn có chắc chắn muốn hủy đơn đặt phòng này?');
+        // Hộp thoại Confirm Box hiện đại dùng chung toàn app (thay thế hoàn toàn window.confirm)
+        let _globalConfirmAction = null;
+        let _globalConfirmModalInstance = null;
+
+        function openConfirmModal(options) {
+            const modalEl = document.getElementById('globalConfirmModal');
+            if (!modalEl || !window.bootstrap) {
+                if (options && typeof options.onConfirm === 'function') options.onConfirm();
+                return;
+            }
+            const titleEl = document.getElementById('globalConfirmTitle');
+            const msgEl = document.getElementById('globalConfirmMessage');
+            const okBtn = document.getElementById('globalConfirmOkBtn');
+            const iconWrap = document.getElementById('globalConfirmIconWrap');
+            const iconEl = document.getElementById('globalConfirmIcon');
+
+            const variant = (options && options.variant) || 'primary';
+            const palette = {
+                danger:  { wrap: 'bg-danger bg-opacity-10 text-danger',   icon: 'bi-exclamation-triangle-fill', btn: 'btn-danger' },
+                warning: { wrap: 'bg-warning bg-opacity-25 text-warning-emphasis', icon: 'bi-piggy-bank-fill', btn: 'btn-warning text-dark' },
+                success: { wrap: 'bg-success bg-opacity-10 text-success', icon: 'bi-check-circle-fill',         btn: 'btn-success' },
+                primary: { wrap: 'bg-primary bg-opacity-10 text-primary', icon: 'bi-box-arrow-in-right',        btn: 'btn-primary' }
+            };
+            const theme = palette[variant] || palette.primary;
+
+            if (titleEl) titleEl.textContent = (options && options.title) || 'Xác nhận thao tác';
+            if (msgEl) msgEl.textContent = (options && options.message) || 'Bạn có chắc chắn muốn tiếp tục?';
+            if (iconWrap) iconWrap.className = 'mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle ' + theme.wrap;
+            if (iconEl) iconEl.className = 'bi ' + theme.icon;
+            if (okBtn) {
+                okBtn.className = 'btn rounded-pill px-4 fw-semibold shadow-sm ' + theme.btn;
+                okBtn.textContent = (options && options.confirmText) || 'Xác nhận';
+            }
+
+            _globalConfirmAction = (options && typeof options.onConfirm === 'function') ? options.onConfirm : null;
+            _globalConfirmModalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+            _globalConfirmModalInstance.show();
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const okBtn = document.getElementById('globalConfirmOkBtn');
+            if (okBtn) {
+                okBtn.addEventListener('click', () => {
+                    const action = _globalConfirmAction;
+                    _globalConfirmAction = null;
+                    if (_globalConfirmModalInstance) {
+                        _globalConfirmModalInstance.hide();
+                    }
+                    if (typeof action === 'function') {
+                        action();
+                    }
+                });
+            }
+        });
+
+        // Tự động chặn submit đối với mọi <form data-confirm-message="..."> hoặc <form data-confirm-cancel="true">
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || form.tagName !== 'FORM') return;
+            if (form.dataset.confirmed === 'true') {
+                form.dataset.confirmed = 'false';
+                return;
+            }
+
+            if (form.getAttribute('data-confirm-cancel') === 'true') {
+                e.preventDefault();
+                const hasDeposit = form.getAttribute('data-deposit-paid') === 'true';
+                openConfirmModal({
+                    title: hasDeposit ? 'Cảnh báo mất cọc 5%' : 'Xác nhận hủy đơn đặt phòng',
+                    message: hasDeposit
+                        ? 'Đơn này ĐÃ ĐẶT CỌC 5%. Nếu hủy phòng, khách hàng sẽ MẤT 5% tiền cọc này theo chính sách! Bạn có chắc chắn muốn hủy?'
+                        : 'Bạn có chắc chắn muốn hủy đơn đặt phòng này?',
+                    confirmText: hasDeposit ? 'Chấp nhận mất cọc & Hủy' : 'Hủy đơn',
+                    variant: 'danger',
+                    onConfirm: () => {
+                        form.dataset.confirmed = 'true';
+                        form.submit();
+                    }
+                });
+                return;
+            }
+
+            const confirmMsg = form.getAttribute('data-confirm-message');
+            if (confirmMsg) {
+                e.preventDefault();
+                openConfirmModal({
+                    title: form.getAttribute('data-confirm-title') || 'Xác nhận thao tác',
+                    message: confirmMsg,
+                    confirmText: form.getAttribute('data-confirm-btn') || 'Xác nhận',
+                    variant: form.getAttribute('data-confirm-variant') || 'primary',
+                    onConfirm: () => {
+                        form.dataset.confirmed = 'true';
+                        form.submit();
+                    }
+                });
+            }
+        });
 
         // AI Chatbot Widget Logic
         const chatToggleBtn = document.getElementById('aiChatToggleBtn');
@@ -709,7 +827,10 @@
                                 <i class="bi bi-pencil"></i> Sửa
                             </a>
                             <form action="/customers/${safeId}/delete" method="post" class="d-inline"
-                                  onsubmit="return confirm('Bạn có chắc chắn muốn xóa khách hàng này?');">
+                                  data-confirm-title="Xác nhận xóa khách hàng"
+                                  data-confirm-message="Bạn có chắc chắn muốn xóa khách hàng này?"
+                                  data-confirm-btn="Xóa khách hàng"
+                                  data-confirm-variant="danger">
                                 ${csrfInput}
                                 <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
                                     <i class="bi bi-trash"></i> Xóa
@@ -909,7 +1030,10 @@
                 if (b.status === 'PENDING' && isStaffOrAdmin) {
                     actionsHtml += `
                         <form action="/bookings/${safeId}/approve" method="post" class="d-inline"
-                              onsubmit="return confirm('Chấp nhận yêu cầu đặt phòng này và gửi thông báo cho khách hàng?');">
+                              data-confirm-title="Chấp nhận đặt phòng"
+                              data-confirm-message="Chấp nhận yêu cầu đặt phòng này và gửi thông báo cho khách hàng?"
+                              data-confirm-btn="Chấp nhận đơn"
+                              data-confirm-variant="success">
                             ${csrfInput}
                             <button type="submit" class="btn btn-sm btn-success rounded-pill me-1">
                                 <i class="bi bi-check-lg"></i> Chấp nhận
@@ -922,7 +1046,10 @@
                 } else if (b.status === 'BOOKED' && isStaffOrAdmin) {
                     actionsHtml += `
                         <form action="/bookings/${safeId}/check-in" method="post" class="d-inline"
-                              onsubmit="return confirm('Xác nhận khách đã đến nhận phòng (Checked-in)? Sau khi confirm sẽ mở khóa chức năng Thanh toán.');">
+                              data-confirm-title="Xác nhận Check-in (Nhận phòng)"
+                              data-confirm-message="Xác nhận khách đã đến nhận phòng (Checked-in)? Sau bước này chức năng Thanh toán sẽ được mở khóa."
+                              data-confirm-btn="Xác nhận Check-in"
+                              data-confirm-variant="primary">
                             ${csrfInput}
                             <button type="submit" class="btn btn-sm btn-primary rounded-pill me-1">
                                 <i class="bi bi-box-arrow-in-right"></i> Confirm Checked-in
@@ -950,7 +1077,10 @@
                 } else if (b.status === 'PAID' && isStaffOrAdmin) {
                     actionsHtml += `
                         <form action="/bookings/${safeId}/release-room" method="post" class="d-inline"
-                              onsubmit="return confirm('Xác nhận khách đã hết hạn lưu trú / rời đi và chuyển phòng về trạng thái Trống?');">
+                              data-confirm-title="Giải phóng phòng về Trống"
+                              data-confirm-message="Xác nhận khách đã hết hạn lưu trú / rời đi và chuyển phòng về trạng thái Trống?"
+                              data-confirm-btn="Chuyển về Trống"
+                              data-confirm-variant="success">
                             ${csrfInput}
                             <button type="submit" class="btn btn-sm btn-outline-success rounded-pill me-1">
                                 <i class="bi bi-door-open"></i> Về trống

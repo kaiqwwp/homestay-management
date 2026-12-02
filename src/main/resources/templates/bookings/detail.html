@@ -62,7 +62,10 @@
 
                 <!-- Bước 2: Đến ngày Check-in -> Confirm Checked-in (Chỉ dành cho Admin / Staff khi BOOKED) -->
                 <form th:if="${booking.status == 'BOOKED' and isStaffOrAdmin}" th:action="@{/bookings/{id}/check-in(id=${booking.id})}" method="post"
-                      onsubmit="return confirm('Xác nhận khách đã nhận phòng (Checked-in)? Sau bước này chức năng Thanh toán sẽ được mở khóa.');">
+                      data-confirm-title="Xác nhận Check-in (Nhận phòng)"
+                      data-confirm-message="Xác nhận khách đã nhận phòng (Checked-in)? Sau bước này chức năng Thanh toán sẽ được mở khóa."
+                      data-confirm-btn="Xác nhận Check-in"
+                      data-confirm-variant="primary">
                     <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">
                         <i class="bi bi-box-arrow-in-right me-1"></i> Xác nhận Checked-in (Nhận phòng)
                     </button>
@@ -71,7 +74,10 @@
                 <!-- Xác nhận đã thu tiền cọc 5% (Chỉ dùng cho Admin / Staff với đơn đặt hộ ngoài Website: Hotline / OTA / Quầy; đơn Website tự động qua SePay) -->
                 <form th:if="${!depositPaid and booking.bookingSource != 'WEBSITE' and (booking.status == 'PENDING' or booking.status == 'BOOKED' or booking.status == 'CHECKED_IN') and isStaffOrAdmin}"
                       th:action="@{/bookings/{id}/confirm-deposit(id=${booking.id})}" method="post"
-                      onsubmit="return confirm('Xác nhận đã thu tiền đặt cọc 5% giá trị phòng ban đầu từ khách hàng?');">
+                      data-confirm-title="Xác nhận thu tiền cọc 5%"
+                      data-confirm-message="Xác nhận đã thu tiền đặt cọc 5% giá trị phòng ban đầu từ khách hàng?"
+                      data-confirm-btn="Đã thu cọc 5%"
+                      data-confirm-variant="warning">
                     <button type="submit" class="btn btn-warning text-dark rounded-pill px-4 fw-semibold">
                         <i class="bi bi-piggy-bank-fill me-1"></i> Xác nhận đã thu cọc 5% (<span th:text="${#numbers.formatDecimal(requiredDeposit, 0, 'COMMA', 0, 'POINT')} + ' đ'"></span>)
                     </button>
@@ -79,7 +85,10 @@
 
                 <!-- Bước 4: Giải phóng phòng về Trống khi đã PAID -->
                 <form th:if="${booking.status == 'PAID' and isStaffOrAdmin}" th:action="@{/bookings/{id}/release-room(id=${booking.id})}" method="post"
-                      onsubmit="return confirm('Xác nhận hoàn tất lưu trú và giải phóng phòng này về trạng thái TRỐNG?');">
+                      data-confirm-title="Giải phóng phòng về Trống"
+                      data-confirm-message="Xác nhận hoàn tất lưu trú và giải phóng phòng này về trạng thái TRỐNG?"
+                      data-confirm-btn="Giải phóng phòng"
+                      data-confirm-variant="success">
                     <button type="submit" class="btn btn-outline-success rounded-pill px-4 fw-semibold">
                         <i class="bi bi-door-open me-1"></i> Giải phóng phòng về Trống
                     </button>
@@ -87,8 +96,8 @@
 
                 <!-- Nút Hủy khi PENDING hoặc BOOKED (Cảnh báo mất 5% cọc nếu đã đóng cọc) -->
                 <form th:if="${(booking.status == 'PENDING' or booking.status == 'BOOKED') and (isCustomer or isStaffOrAdmin)}" th:action="@{/bookings/{id}/cancel(id=${booking.id})}" method="post"
-                      th:attr="data-deposit-paid=${depositPaid}"
-                      onsubmit="return confirmCancelBooking(this);">
+                      data-confirm-cancel="true"
+                      th:attr="data-deposit-paid=${depositPaid}">
                     <button type="submit" class="btn btn-outline-danger rounded-pill px-3">
                         <i class="bi bi-x-circle me-1"></i> Hủy đơn
                     </button>
@@ -519,7 +528,11 @@
                     </p>
 
                     <!-- Nút Confirm Tiền mặt nhanh 1 chạm cho Admin -->
-                    <form th:action="@{/invoices/checkout}" method="post" class="mb-3">
+                    <form th:action="@{/invoices/checkout}" method="post" class="mb-3"
+                          data-confirm-title="Xác nhận thanh toán Tiền mặt"
+                          data-confirm-message="Xác nhận đã thu đủ tiền mặt phần còn lại tại quầy và chuyển đơn sang trạng thái Đã thanh toán?"
+                          data-confirm-btn="Xác nhận đã thu tiền"
+                          data-confirm-variant="success">
                         <input type="hidden" name="bookingId" th:value="${booking.id}"/>
                         <input type="hidden" name="paymentMethod" value="Tiền mặt"/>
                         <div class="d-flex justify-content-between align-items-center p-3 bg-success bg-opacity-10 rounded-3 mb-3 border border-success">
@@ -529,8 +542,7 @@
                             </div>
                             <span id="adminCashGrandTotal" class="fs-4 fw-bold text-success" th:text="${#numbers.formatDecimal(remainingDue, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
                         </div>
-                        <button type="submit" class="btn btn-success w-100 py-2 rounded-pill fw-bold shadow-sm"
-                                onclick="return confirm('Xác nhận đã thu đủ TIỀN MẶT và chuyển đơn sang trạng thái Đã thanh toán?');">
+                        <button type="submit" class="btn btn-success w-100 py-2 rounded-pill fw-bold shadow-sm">
                             <i class="bi bi-cash-coin me-1"></i> Xác nhận Khách đã thanh toán Tiền mặt
                         </button>
                     </form>
@@ -557,14 +569,17 @@
                                             <div><strong>Nội dung CK:</strong> <code class="fw-bold text-danger" th:text="${sepayTransferContent}"></code></div>
                                         </div>
                                     </div>
-                                    <form th:action="@{/invoices/checkout}" method="post" class="d-flex gap-2">
+                                    <form th:action="@{/invoices/checkout}" method="post" class="d-flex gap-2"
+                                          data-confirm-title="Xác nhận thanh toán thủ công"
+                                          data-confirm-message="Xác nhận khách đã thanh toán thành công qua chuyển khoản / thẻ và chốt hóa đơn?"
+                                          data-confirm-btn="Xác nhận thanh toán"
+                                          data-confirm-variant="success">
                                         <input type="hidden" name="bookingId" th:value="${booking.id}"/>
                                         <select name="paymentMethod" class="form-select form-select-sm">
                                             <option value="QR SePay (MB Bank)">Chuyển khoản QR SePay (MB Bank)</option>
                                             <option value="Thẻ tín dụng / Ghi nợ">Thẻ tín dụng / Ghi nợ</option>
                                         </select>
-                                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill text-nowrap px-3"
-                                                onclick="return confirm('Xác nhận khách đã chuyển khoản thành công?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill text-nowrap px-3">
                                             Xác nhận thủ công
                                         </button>
                                     </form>
@@ -768,14 +783,21 @@
     }
 
     function deleteBookingService(bsId) {
-        if (!confirm('Bạn có chắc muốn xóa dịch vụ này?')) return;
-        fetch('/api/bookings/' + currentBookingId + '/services/' + bsId, {
-            method: 'DELETE',
-            headers: getCsrfHeaders()
-        })
-        .then(res => res.json())
-        .then(data => applyBookingServicesResponse(data))
-        .catch(() => showServiceFeedback('Không thể xóa dịch vụ, vui lòng thử lại.', true));
+        openConfirmModal({
+            title: 'Xóa dịch vụ phát sinh',
+            message: 'Bạn có chắc chắn muốn xóa dịch vụ này khỏi đơn đặt phòng?',
+            confirmText: 'Xóa dịch vụ',
+            variant: 'danger',
+            onConfirm: () => {
+                fetch('/api/bookings/' + currentBookingId + '/services/' + bsId, {
+                    method: 'DELETE',
+                    headers: getCsrfHeaders()
+                })
+                .then(res => res.json())
+                .then(data => applyBookingServicesResponse(data))
+                .catch(() => showServiceFeedback('Không thể xóa dịch vụ, vui lòng thử lại.', true));
+            }
+        });
     }
 
     function checkSepayPaymentNow(isAutoPoll) {
