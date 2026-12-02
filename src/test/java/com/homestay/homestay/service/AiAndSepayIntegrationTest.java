@@ -162,4 +162,61 @@ public class AiAndSepayIntegrationTest {
         assertFalse(processed);
         verify(invoiceService, never()).checkOutAndCreateInvoice(any(), anyString());
     }
+
+    @Test
+    @DisplayName("SePay Webhook xác nhận đặt cọc 5% tự động khi nhận chuyển khoản COC4 đủ tiền")
+    void testProcessSepayDepositWebhookSuccess() {
+        Booking booking = new Booking();
+        booking.setId(4L);
+        booking.setStatus("BOOKED");
+        booking.setDepositAmount(new BigDecimal("50000"));
+        booking.setDepositPaid(false);
+
+        when(bookingRepository.findById(4L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SepayWebhookPayload payload = new SepayWebhookPayload();
+        payload.setTransferType("in");
+        payload.setTransferAmount(new BigDecimal("50000"));
+        payload.setContent("MBVCB.999999.COC4 dat coc");
+
+        boolean processed = sepayPaymentService.processWebhook(payload, "Apikey HOMESTAY_SEPAY_2026");
+
+        assertTrue(processed);
+        assertTrue(Boolean.TRUE.equals(booking.getDepositPaid()));
+        assertNotNull(booking.getDepositPaidAt());
+        verify(invoiceService, never()).checkOutAndCreateInvoice(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("SePay Webhook thanh toán cuối kỳ chỉ yêu cầu chuyển nốt phần còn lại sau khi trừ cọc 5%")
+    void testProcessSepayFinalPaymentDeductsDeposit() {
+        Booking booking = new Booking();
+        booking.setId(4L);
+        booking.setStatus("CHECKED_IN");
+        booking.setDepositAmount(new BigDecimal("50000"));
+        booking.setDepositPaid(true);
+
+        Invoice mockInvoice = new Invoice();
+        mockInvoice.setId(12L);
+
+        when(bookingRepository.findById(4L)).thenReturn(Optional.of(booking));
+        when(invoiceService.calculateRoomTotal(booking)).thenReturn(new BigDecimal("1000000"));
+        when(invoiceService.calculateServiceTotal(booking)).thenReturn(new BigDecimal("100000"));
+        when(invoiceService.calculateDiscountAmount(eq(booking), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(invoiceService.checkOutAndCreateInvoice(eq(4L), anyString())).thenReturn(mockInvoice);
+        when(invoiceRepository.save(any(Invoice.class))).thenReturn(mockInvoice);
+
+        // Tổng 1,100,000 - cọc 50,000 = còn lại 1,050,000
+        SepayWebhookPayload payload = new SepayWebhookPayload();
+        payload.setTransferType("in");
+        payload.setTransferAmount(new BigDecimal("1050000"));
+        payload.setContent("HOMESTAY4");
+        payload.setReferenceCode("FT26999");
+
+        boolean processed = sepayPaymentService.processWebhook(payload, "Apikey HOMESTAY_SEPAY_2026");
+
+        assertTrue(processed);
+        verify(invoiceService).checkOutAndCreateInvoice(eq(4L), eq("QR SePay (MB Bank)"));
+    }
 }

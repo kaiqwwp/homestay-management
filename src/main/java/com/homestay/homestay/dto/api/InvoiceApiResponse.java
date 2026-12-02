@@ -16,6 +16,8 @@ public class InvoiceApiResponse {
     private BigDecimal roomTotal;
     private BigDecimal serviceTotal;
     private BigDecimal discountAmount;
+    private BigDecimal depositDeducted;
+    private BigDecimal remainingAmount;
     private BigDecimal total;
     private String paymentMethod;
     private String paymentReference;
@@ -37,6 +39,8 @@ public class InvoiceApiResponse {
         dto.setRoomTotal(invoice.getRoomTotal());
         dto.setServiceTotal(invoice.getServiceTotal());
         dto.setDiscountAmount(invoice.getDiscountAmount());
+        dto.setDepositDeducted(invoice.getDepositDeducted());
+        dto.setRemainingAmount(invoice.getRemainingAmount());
         dto.setTotal(invoice.getTotal());
         dto.setPaymentMethod(invoice.getPaymentMethod());
         dto.setPaymentReference(invoice.getPaymentReference());

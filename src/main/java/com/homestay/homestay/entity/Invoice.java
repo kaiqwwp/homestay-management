@@ -28,6 +28,12 @@ public class Invoice {
     @Column(name = "discount_amount")
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
+    @Column(name = "deposit_deducted")
+    private BigDecimal depositDeducted = BigDecimal.ZERO;
+
+    @Column(name = "remaining_amount")
+    private BigDecimal remainingAmount = BigDecimal.ZERO;
+
     @Column(nullable = false)
     private BigDecimal total;
 

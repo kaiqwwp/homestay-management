@@ -262,8 +262,16 @@ public class ReportController {
         params.put("dates", booking.getCheckIn().format(df) + " - " + booking.getCheckOut().format(df));
         params.put("roomTotal", currencyFormat.format(invoice.getRoomTotal()));
         params.put("serviceTotal", currencyFormat.format(invoice.getServiceTotal()));
+        BigDecimal depDeducted = invoice.getDepositDeducted() != null ? invoice.getDepositDeducted() : BigDecimal.ZERO;
+        BigDecimal remPaid = (invoice.getRemainingAmount() != null && invoice.getRemainingAmount().compareTo(BigDecimal.ZERO) > 0)
+                ? invoice.getRemainingAmount()
+                : invoice.getTotal().subtract(depDeducted).max(BigDecimal.ZERO);
+
         params.put("discountAmount", invoice.getDiscountAmount() != null && invoice.getDiscountAmount().compareTo(BigDecimal.ZERO) > 0
                 ? "- " + currencyFormat.format(invoice.getDiscountAmount()) : "0 VNĐ");
+        params.put("depositDeducted", depDeducted.compareTo(BigDecimal.ZERO) > 0
+                ? "- " + currencyFormat.format(depDeducted) : "0 VNĐ");
+        params.put("remainingAmount", currencyFormat.format(remPaid));
         params.put("grandTotal", currencyFormat.format(invoice.getTotal()));
         params.put("paymentMethod", invoice.getPaymentMethod() != null ? invoice.getPaymentMethod() : "Tiền mặt");
         params.put("paidAt", invoice.getPaidAt() != null ? invoice.getPaidAt().format(dtf) : "-");

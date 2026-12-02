@@ -32,7 +32,7 @@
                 <div>
                     <h3 class="fw-bold text-primary mb-1"><i class="bi bi-house-heart text-warning me-2"></i>Homestay Pro</h3>
                     <p class="text-muted small mb-0">Hệ thống dịch vụ lưu trú & nghỉ dưỡng Homestay</p>
-                    <p class="text-muted small mb-0">Hotline: 1900 6868 | Email: contact@homestay.com</p>
+                    <p class="text-muted small mb-0">Hotline: 0909000999 | Email: contact@homestay.com</p>
                 </div>
                 <div class="text-end">
                     <span class="badge bg-success bg-opacity-10 text-success fs-6 px-3 py-1 rounded-pill mb-2">ĐÃ THANH TOÁN</span>
@@ -122,9 +122,18 @@
                         <span class="fw-bold" th:text="'- ' + ${#numbers.formatDecimal(invoice.discountAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">- 50.000 đ</span>
                     </div>
                     <hr class="my-2"/>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="fw-bold text-dark">Tổng giá trị hóa đơn:</span>
+                        <span class="fw-bold text-dark" th:text="${#numbers.formatDecimal(invoice.total, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 text-success" th:if="${invoice.depositDeducted != null and invoice.depositDeducted > 0}">
+                        <span><i class="bi bi-piggy-bank-fill me-1"></i>Đã đặt cọc trước (5% giá phòng):</span>
+                        <span class="fw-bold" th:text="'- ' + ${#numbers.formatDecimal(invoice.depositDeducted, 0, 'COMMA', 0, 'POINT')} + ' đ'">- 30.000 đ</span>
+                    </div>
                     <div class="d-flex justify-content-between py-2">
-                        <span class="fs-5 fw-bold text-dark">TỔNG CỘNG:</span>
-                        <span class="fs-4 fw-bold text-success" th:text="${#numbers.formatDecimal(invoice.total, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
+                        <span class="fs-5 fw-bold text-dark" th:text="${invoice.depositDeducted != null and invoice.depositDeducted > 0 ? 'THANH TOÁN NỐT:' : 'TỔNG CỘNG:'}">TỔNG CỘNG:</span>
+                        <span class="fs-4 fw-bold text-success"
+                              th:text="${#numbers.formatDecimal(invoice.remainingAmount != null and invoice.remainingAmount > 0 ? invoice.remainingAmount : invoice.total, 0, 'COMMA', 0, 'POINT')} + ' đ'">600.000 đ</span>
                     </div>
                 </div>
             </div>

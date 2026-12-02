@@ -161,6 +161,7 @@ public class SecurityConfig {
                         "/customers/**", "/invoices/**",
                         "/bookings/calendar", "/bookings/*/approve", "/bookings/*/reject",
                         "/bookings/*/check-in", "/bookings/*/release-room",
+                        "/bookings/*/confirm-deposit",
                         "/bookings/*/status", "/bookings/*/edit",
                         "/bookings/*/services", "/bookings/services/*/delete",
                         "/rooms/new", "/rooms/*/edit", "/rooms/*/delete",

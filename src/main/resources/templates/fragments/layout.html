@@ -807,6 +807,9 @@
                 } else if (data.eventType === 'BOOKING_PAID') {
                     headerBg = 'bg-info text-dark';
                     titleText = 'Thanh toán thành công';
+                } else if (data.eventType === 'BOOKING_DEPOSIT_PAID') {
+                    headerBg = 'bg-success text-white';
+                    titleText = 'Đã xác nhận đặt cọc 5%';
                 } else if (data.eventType === 'BOOKING_CASH_REQUEST') {
                     headerBg = 'bg-warning text-dark';
                     titleText = 'Yêu cầu thanh toán tiền mặt';

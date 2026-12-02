@@ -161,6 +161,8 @@ public class InvoiceController {
         if (grandTotal.compareTo(BigDecimal.ZERO) < 0) {
             grandTotal = BigDecimal.ZERO;
         }
+        BigDecimal depositDeducted = invoiceService.calculateDepositDeducted(booking);
+        BigDecimal remainingDue = invoiceService.calculateRemainingDue(booking, grandTotal);
 
         List<Map<String, Object>> items = new ArrayList<>();
         for (BookingServiceItem bs : bookingServices) {
@@ -182,7 +184,9 @@ public class InvoiceController {
         res.put("serviceTotal", serviceTotal);
         res.put("discountAmount", discountAmount);
         res.put("grandTotal", grandTotal);
-        res.put("sepayQrUrl", sepayPaymentService.generateVietQrUrl(bookingId, grandTotal));
+        res.put("depositDeducted", depositDeducted);
+        res.put("remainingDue", remainingDue);
+        res.put("sepayQrUrl", sepayPaymentService.generateVietQrUrl(bookingId, remainingDue));
         return res;
     }
 }

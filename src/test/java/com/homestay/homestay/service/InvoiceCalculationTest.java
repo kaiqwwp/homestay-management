@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -140,5 +141,33 @@ public class InvoiceCalculationTest {
         assertThrows(BusinessException.class, () -> {
             invoiceService.checkOutAndCreateInvoice(100L, "Tiền mặt");
         });
+    }
+
+    @Test
+    @DisplayName("Thanh toán cuối kỳ khi đã cọc 5% giá phòng ban đầu: chỉ thanh toán nốt 95% tiền phòng + toàn bộ dịch vụ phát sinh")
+    void testCheckOutDeducts5PercentDepositAndIncludesExtraServices() {
+        // 3 đêm x 500,000 = 1,500,000 -> cọc 5% = 75,000; dịch vụ phát sinh = 100,000 -> tổng = 1,600,000; còn lại phải trả = 1,525,000
+        booking.setDepositAmount(new BigDecimal("75000"));
+        booking.setDepositPaid(true);
+
+        ServiceItem s1 = new ServiceItem();
+        s1.setName("Ăn sáng");
+        BookingServiceItem bs1 = new BookingServiceItem();
+        bs1.setService(s1);
+        bs1.setQuantity(2);
+        bs1.setUnitPrice(new BigDecimal("50000"));
+
+        when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
+        when(invoiceRepository.findByBookingId(100L)).thenReturn(Optional.empty());
+        when(bookingServiceRepository.findByBookingId(100L)).thenReturn(List.of(bs1));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Invoice invoice = invoiceService.checkOutAndCreateInvoice(100L, "Tiền mặt");
+
+        assertEquals(new BigDecimal("1500000"), invoice.getRoomTotal());
+        assertEquals(new BigDecimal("100000"), invoice.getServiceTotal());
+        assertEquals(new BigDecimal("1600000"), invoice.getTotal());
+        assertEquals(new BigDecimal("75000"), invoice.getDepositDeducted());
+        assertEquals(new BigDecimal("1525000"), invoice.getRemainingAmount());
     }
 }

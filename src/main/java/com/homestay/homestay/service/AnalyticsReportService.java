@@ -119,6 +119,11 @@ public class AnalyticsReportService {
             row.put("roomTotal", safeAmount(inv.getRoomTotal()));
             row.put("serviceTotal", safeAmount(inv.getServiceTotal()));
             row.put("discountAmount", safeAmount(inv.getDiscountAmount()));
+            row.put("depositDeducted", safeAmount(inv.getDepositDeducted()));
+            BigDecimal rem = inv.getRemainingAmount() != null && inv.getRemainingAmount().compareTo(BigDecimal.ZERO) > 0
+                    ? inv.getRemainingAmount()
+                    : total.subtract(safeAmount(inv.getDepositDeducted())).max(BigDecimal.ZERO);
+            row.put("remainingAmount", rem);
             row.put("total", total);
             row.put("paymentMethod", inv.getPaymentMethod() != null ? inv.getPaymentMethod() : "Khác");
             row.put("status", b.getStatus());
@@ -144,6 +149,7 @@ public class AnalyticsReportService {
         }
 
         long totalNightsBooked = 0;
+        BigDecimal forfeitedDepositTotal = BigDecimal.ZERO;
         for (Booking b : allBookings) {
             LocalDate refDate = b.getCheckIn() != null ? b.getCheckIn()
                     : (b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate() : null);
@@ -160,6 +166,9 @@ public class AnalyticsReportService {
 
             // Đếm phân bố trạng thái trên toàn bộ đơn thuộc kỳ & hạng phòng
             statusCounts.merge(b.getStatus(), 1L, Long::sum);
+            if (Boolean.TRUE.equals(b.getDepositForfeited()) && b.getDepositAmount() != null) {
+                forfeitedDepositTotal = forfeitedDepositTotal.add(b.getDepositAmount());
+            }
 
             if (!selectedStatus.isEmpty() && !selectedStatus.equalsIgnoreCase(b.getStatus())) {
                 continue;
@@ -177,6 +186,10 @@ public class AnalyticsReportService {
             bRow.put("checkOut", b.getCheckOut());
             bRow.put("nights", nights);
             bRow.put("status", b.getStatus());
+            bRow.put("bookingSource", b.getBookingSourceLabel());
+            bRow.put("depositAmount", safeAmount(b.getDepositAmount()));
+            bRow.put("depositPaid", Boolean.TRUE.equals(b.getDepositPaid()));
+            bRow.put("depositForfeited", Boolean.TRUE.equals(b.getDepositForfeited()));
             bRow.put("createdAt", b.getCreatedAt());
             filteredBookings.add(bRow);
         }
@@ -392,6 +405,7 @@ public class AnalyticsReportService {
         result.put("roomRevenue", roomRevenue);
         result.put("serviceRevenue", serviceRevenue);
         result.put("discountTotal", discountTotal);
+        result.put("forfeitedDepositTotal", forfeitedDepositTotal);
         result.put("invoiceCount", invoiceCount);
         result.put("avgInvoice", avgInvoice);
         result.put("paidNights", paidNights);

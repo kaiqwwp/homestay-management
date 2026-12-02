@@ -38,4 +38,13 @@ public class BookingDto {
 
     // Mã giảm giá đền bù khách hàng áp dụng khi đặt phòng
     private String voucherCode;
+
+    // Nguồn đặt phòng: WEBSITE, HOTLINE, OTA, SOCIAL, WALK_IN
+    private String bookingSource = "WEBSITE";
+
+    // Đánh dấu đơn được Admin/Staff tạo hộ (bỏ qua PENDING -> BOOKED chờ Check-in ngay)
+    private boolean createdByStaff = false;
+
+    // Cho phép Admin/Staff tick xác nhận khách đã thanh toán cọc 5% ngay khi tạo đơn
+    private Boolean depositPaid = false;
 }

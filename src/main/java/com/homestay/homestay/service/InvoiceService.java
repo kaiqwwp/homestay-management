@@ -132,6 +132,28 @@ public class InvoiceService {
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Số tiền cọc 5% đã thu trước được khấu trừ khi thanh toán cuối kỳ.
+     */
+    public BigDecimal calculateDepositDeducted(Booking booking) {
+        if (booking == null || !Boolean.TRUE.equals(booking.getDepositPaid()) || booking.getDepositAmount() == null) {
+            return BigDecimal.ZERO;
+        }
+        return booking.getDepositAmount().max(BigDecimal.ZERO);
+    }
+
+    /**
+     * Số tiền còn lại khách cần thanh toán nốt sau khi đã trừ tiền cọc 5% (bao gồm 95% phòng còn lại + dịch vụ phát sinh - voucher).
+     */
+    public BigDecimal calculateRemainingDue(Booking booking, BigDecimal grandTotal) {
+        if (grandTotal == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal deducted = calculateDepositDeducted(booking);
+        BigDecimal remaining = grandTotal.subtract(deducted);
+        return remaining.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : remaining;
+    }
+
     @Transactional
     public Invoice checkOutAndCreateInvoice(Long bookingId, String paymentMethod) {
         Booking booking = bookingRepository.findById(bookingId)
@@ -152,6 +174,8 @@ public class InvoiceService {
         if (total.compareTo(BigDecimal.ZERO) < 0) {
             total = BigDecimal.ZERO;
         }
+        BigDecimal depositDeducted = calculateDepositDeducted(booking);
+        BigDecimal remainingAmount = calculateRemainingDue(booking, total);
 
         LocalDateTime now = LocalDateTime.now();
         Invoice invoice = new Invoice();
@@ -159,6 +183,8 @@ public class InvoiceService {
         invoice.setRoomTotal(roomTotal);
         invoice.setServiceTotal(serviceTotal);
         invoice.setDiscountAmount(discountAmount);
+        invoice.setDepositDeducted(depositDeducted);
+        invoice.setRemainingAmount(remainingAmount);
         invoice.setTotal(total);
         invoice.setPaidAt(now);
         invoice.setPaymentMethod(paymentMethod != null ? paymentMethod : "Tiền mặt");

@@ -64,6 +64,11 @@ CREATE TABLE IF NOT EXISTS bookings (
     checked_in_at DATETIME(6),
     paid_at DATETIME(6),
     checked_out_at DATETIME(6),
+    booking_source VARCHAR(30) DEFAULT 'WEBSITE',
+    deposit_amount DECIMAL(38, 2) DEFAULT 0.00,
+    deposit_paid BIT(1) DEFAULT b'0',
+    deposit_paid_at DATETIME(6),
+    deposit_forfeited BIT(1) DEFAULT b'0',
     CONSTRAINT fk_bookings_customer FOREIGN KEY (customer_id) REFERENCES customers (id),
     CONSTRAINT fk_bookings_room FOREIGN KEY (room_id) REFERENCES rooms (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -85,6 +90,8 @@ CREATE TABLE IF NOT EXISTS invoices (
     room_total DECIMAL(38, 2) NOT NULL,
     service_total DECIMAL(38, 2) NOT NULL DEFAULT 0.00,
     discount_amount DECIMAL(38, 2) DEFAULT 0.00,
+    deposit_deducted DECIMAL(38, 2) DEFAULT 0.00,
+    remaining_amount DECIMAL(38, 2) DEFAULT 0.00,
     total DECIMAL(38, 2) NOT NULL,
     paid_at DATETIME(6),
     payment_method VARCHAR(100),

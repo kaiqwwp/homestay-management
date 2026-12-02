@@ -108,7 +108,8 @@
                         <tr th:each="b : ${bookingPage.content}" th:id="'booking-row-' + ${b.id}">
                             <td class="ps-4">
                                 <div class="fw-bold text-primary" th:text="'#' + ${b.id}">#1</div>
-                                <small class="text-muted" th:if="${b.createdAt != null}" th:text="${#temporals.format(b.createdAt, 'HH:mm dd/MM/yyyy')}"></small>
+                                <span class="badge bg-light text-secondary border mt-1" style="font-size: 0.7rem;" th:text="${b.bookingSourceLabel}">Website</span>
+                                <small class="d-block text-muted mt-1" th:if="${b.createdAt != null}" th:text="${#temporals.format(b.createdAt, 'HH:mm dd/MM/yyyy')}"></small>
                             </td>
                             <td>
                                 <div class="fw-bold text-dark" th:text="${b.customer.fullName}">Nguyễn Văn A</div>
@@ -159,6 +160,22 @@
                                 <span th:if="${b.status == 'CANCELLED'}" class="badge badge-status-cancelled px-3 py-1 rounded-pill">
                                     Đã hủy
                                 </span>
+
+                                <!-- Trạng thái đặt cọc 5% -->
+                                <div class="mt-1" th:if="${b.depositAmount != null and b.depositAmount > 0}">
+                                    <span th:if="${b.depositForfeited != null and b.depositForfeited}"
+                                          class="badge bg-danger bg-opacity-10 text-danger border border-danger">
+                                        <i class="bi bi-exclamation-octagon me-1"></i>Mất cọc 5% (<span th:text="${#numbers.formatDecimal(b.depositAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'"></span>)
+                                    </span>
+                                    <span th:if="${(b.depositForfeited == null or !b.depositForfeited) and b.depositPaid != null and b.depositPaid}"
+                                          class="badge bg-success bg-opacity-10 text-success border border-success">
+                                        <i class="bi bi-check-circle-fill me-1"></i>Đã cọc 5%: <span th:text="${#numbers.formatDecimal(b.depositAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'"></span>
+                                    </span>
+                                    <span th:if="${(b.depositPaid == null or !b.depositPaid) and (b.status == 'PENDING' or b.status == 'BOOKED' or b.status == 'CHECKED_IN')}"
+                                          class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning">
+                                        <i class="bi bi-clock me-1"></i>Chưa cọc 5% (<span th:text="${#numbers.formatDecimal(b.depositAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'"></span>)
+                                    </span>
+                                </div>
 
                                 <!-- Thông báo chi tiết cho khách khi được Chấp nhận -->
                                 <div th:if="${b.status == 'BOOKED'}" class="small text-success mt-1">
@@ -225,9 +242,9 @@
                                     </button>
                                 </form>
 
-                                <!-- Nút Hủy đơn dành cho khách khi đơn đang PENDING -->
-                                <form th:if="${b.status == 'PENDING' and isCustomer}" th:action="@{/bookings/{id}/cancel(id=${b.id})}" method="post" class="d-inline"
-                                      onsubmit="return confirm('Bạn có chắc chắn muốn hủy yêu cầu đặt phòng này?');">
+                                <!-- Nút Hủy đơn khi đơn đang PENDING hoặc BOOKED (Cảnh báo mất 5% nếu đã đặt cọc) -->
+                                <form th:if="${(b.status == 'PENDING' or b.status == 'BOOKED') and (isCustomer or isStaffOrAdmin)}" th:action="@{/bookings/{id}/cancel(id=${b.id})}" method="post" class="d-inline"
+                                      th:attr="onsubmit=${(b.depositPaid != null and b.depositPaid) ? 'return confirm(\'Đơn này ĐÃ ĐẶT CỌC 5%. Nếu hủy đơn, khách hàng sẽ MẤT 5% tiền cọc này theo chính sách! Bạn có chắc chắn muốn hủy?\');' : 'return confirm(\'Bạn có chắc chắn muốn hủy đơn đặt phòng này?\');'}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
                                         <i class="bi bi-x-circle"></i> Hủy
                                     </button>

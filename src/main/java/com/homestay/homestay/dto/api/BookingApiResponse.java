@@ -3,6 +3,7 @@ package com.homestay.homestay.dto.api;
 import com.homestay.homestay.entity.Booking;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -19,6 +20,10 @@ public class BookingApiResponse {
     private LocalDate checkIn;
     private LocalDate checkOut;
     private String status;
+    private String bookingSource;
+    private BigDecimal depositAmount;
+    private Boolean depositPaid;
+    private Boolean depositForfeited;
     private String note;
     private String appliedVoucherCode;
     private Integer discountPercent;
@@ -43,6 +48,10 @@ public class BookingApiResponse {
         dto.setCheckIn(booking.getCheckIn());
         dto.setCheckOut(booking.getCheckOut());
         dto.setStatus(booking.getStatus());
+        dto.setBookingSource(booking.getBookingSource());
+        dto.setDepositAmount(booking.getDepositAmount());
+        dto.setDepositPaid(booking.getDepositPaid());
+        dto.setDepositForfeited(booking.getDepositForfeited());
         dto.setNote(booking.getNote());
         dto.setAppliedVoucherCode(booking.getAppliedVoucherCode());
         dto.setDiscountPercent(booking.getDiscountPercent());

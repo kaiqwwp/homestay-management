@@ -17,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
@@ -56,6 +57,7 @@ public class BookingAvailabilityTest {
 
         RoomType roomType = new RoomType();
         roomType.setName("Phòng đơn");
+        roomType.setPricePerNight(new BigDecimal("500000"));
 
         room = new Room();
         room.setId(10L);
@@ -249,5 +251,81 @@ public class BookingAvailabilityTest {
         Booking result = bookingService.cancel(50L);
 
         assertEquals("CANCELLED", result.getStatus());
+        assertFalse(Boolean.TRUE.equals(result.getDepositForfeited()));
+    }
+
+    @Test
+    @DisplayName("Admin/Staff đặt hộ qua Hotline/OTA bỏ qua PENDING -> chuyển thẳng BOOKED chờ Check-in và tính đúng cọc 5%")
+    void testStaffCreateBookingSkipsApprovalAndCalculates5PercentDeposit() {
+        BookingDto dto = new BookingDto();
+        dto.setCustomerFullName("Trần Hotline");
+        dto.setCustomerPhone("0909111222");
+        dto.setCustomerEmail("hotline@example.com");
+        dto.setRoomId(10L);
+        dto.setCheckIn(LocalDate.now().plusDays(1));
+        dto.setCheckOut(LocalDate.now().plusDays(3)); // 2 đêm x 500,000 = 1,000,000 -> cọc 5% = 50,000
+        dto.setCreatedByStaff(true);
+        dto.setBookingSource("HOTLINE");
+        dto.setDepositPaid(true);
+
+        when(customerRepository.findFirstByEmailIgnoreCase("hotline@example.com")).thenReturn(Optional.empty());
+        when(customerRepository.findFirstByPhone("0909111222")).thenReturn(Optional.empty());
+        when(customerRepository.save(any(Customer.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(roomRepository.findById(10L)).thenReturn(Optional.of(room));
+        when(bookingRepository.findConflictingBookings(eq(10L), eq(dto.getCheckIn()), eq(dto.getCheckOut()), isNull()))
+                .thenReturn(Collections.emptyList());
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Booking created = bookingService.create(dto);
+
+        assertEquals("BOOKED", created.getStatus());
+        assertNotNull(created.getApprovedAt());
+        assertEquals("HOTLINE", created.getBookingSource());
+        assertEquals(new BigDecimal("50000"), created.getDepositAmount());
+        assertTrue(Boolean.TRUE.equals(created.getDepositPaid()));
+        assertNotNull(created.getDepositPaidAt());
+    }
+
+    @Test
+    @DisplayName("Hủy đơn đã đóng cọc 5% -> đánh dấu mất 5% tiền cọc (depositForfeited = true)")
+    void testCancelBookingAfterDepositForfeits5Percent() {
+        Booking booking = new Booking();
+        booking.setId(52L);
+        booking.setStatus("BOOKED");
+        booking.setCustomer(customer);
+        booking.setRoom(room);
+        booking.setDepositAmount(new BigDecimal("50000"));
+        booking.setDepositPaid(true);
+
+        when(bookingRepository.findById(52L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Booking cancelled = bookingService.cancel(52L);
+
+        assertEquals("CANCELLED", cancelled.getStatus());
+        assertTrue(Boolean.TRUE.equals(cancelled.getDepositForfeited()));
+    }
+
+    @Test
+    @DisplayName("Xác nhận thu cọc 5% (confirmDeposit) cập nhật depositPaid = true và lưu mốc thời gian")
+    void testConfirmDeposit() {
+        Booking booking = new Booking();
+        booking.setId(53L);
+        booking.setStatus("PENDING");
+        booking.setCustomer(customer);
+        booking.setRoom(room);
+        booking.setCheckIn(LocalDate.now().plusDays(1));
+        booking.setCheckOut(LocalDate.now().plusDays(3));
+        booking.setDepositAmount(new BigDecimal("50000"));
+        booking.setDepositPaid(false);
+
+        when(bookingRepository.findById(53L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Booking confirmed = bookingService.confirmDeposit(53L);
+
+        assertTrue(Boolean.TRUE.equals(confirmed.getDepositPaid()));
+        assertNotNull(confirmed.getDepositPaidAt());
+        assertFalse(Boolean.TRUE.equals(confirmed.getDepositForfeited()));
     }
 }

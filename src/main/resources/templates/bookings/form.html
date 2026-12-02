@@ -20,6 +20,36 @@
             </div>
 
             <form th:action="@{/bookings}" th:object="${bookingDto}" method="post">
+                <!-- Khung dành riêng cho Admin / Lễ tân đặt phòng hộ (Hotline / OTA / Quầy -> bỏ qua duyệt, chờ Check-in ngay) -->
+                <div th:if="${isStaffOrAdmin}" class="p-3 mb-4 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="bi bi-headset text-primary fs-5 me-2"></i>
+                        <h6 class="fw-bold text-primary mb-0">Đặt phòng hộ khách (Không cần bước duyệt — Chuyển thẳng Chờ Check-in)</h6>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        Đơn do Quản trị viên / Lễ tân tạo cho khách đặt qua Hotline, Booking/Agoda, Mạng xã hội hoặc tại quầy sẽ tự động chuyển sang trạng thái <strong>Đã xác nhận (BOOKED)</strong> để chờ khách đến Check-in.
+                    </p>
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">Nguồn / Kênh đặt phòng</label>
+                            <select class="form-select form-select-sm" th:field="*{bookingSource}">
+                                <option value="HOTLINE">Hotline (0909000999)</option>
+                                <option value="OTA">Nền tảng trực tuyến (Booking / Agoda / Airbnb)</option>
+                                <option value="SOCIAL">Mạng xã hội (Facebook / Instagram / Zalo / Telegram)</option>
+                                <option value="WALK_IN">Khách đặt trực tiếp tại quầy (Walk-in)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch mt-md-3 p-2 ps-5 bg-white rounded-3 border">
+                                <input class="form-check-input" type="checkbox" role="switch" id="depositPaidSwitch" th:field="*{depositPaid}">
+                                <label class="form-check-label small fw-semibold text-success" for="depositPaidSwitch">
+                                    Khách đã thanh toán cọc 5% (<span id="switchDepositAmt">0 đ</span>)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Thông tin cá nhân người đặt phòng (Sử dụng thông tin cá nhân đã đăng ký của thành viên) -->
                 <div class="p-3 mb-4 rounded-3 bg-light border">
                     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -86,14 +116,49 @@
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Phòng lưu trú (Chỉ hiển thị phòng còn trống) <span class="text-danger">*</span></label>
                     <select class="form-select" th:field="*{roomId}" id="roomSelect" required>
-                        <option value="">-- Chọn phòng trống --</option>
-                        <option th:each="r : ${availableRooms}" th:value="${r.id}" 
+                        <option value="" data-price="0">-- Chọn phòng trống --</option>
+                        <option th:each="r : ${availableRooms}" th:value="${r.id}"
+                                th:attr="data-price=${r.roomType.pricePerNight}"
                                 th:text="'Phòng ' + ${r.roomNumber} + ' - ' + ${r.roomType.name} + ' (' + ${#numbers.formatDecimal(r.roomType.pricePerNight, 0, 'COMMA', 0, 'POINT')} + ' đ/đêm)'"></option>
                     </select>
                     <div class="form-text small" id="roomHelperText">
                         <i class="bi bi-info-circle me-1"></i>Hệ thống tự động lọc các phòng không bị trùng lịch theo ngày đã chọn.
                     </div>
                     <div class="text-danger small mt-1" th:if="${#fields.hasErrors('roomId')}" th:errors="*{roomId}"></div>
+                </div>
+
+                <!-- Bảng tạm tính Tiền phòng & Chính sách Đặt cọc 5% (Áp dụng mọi phương thức đặt phòng) -->
+                <div class="p-3 mb-3 rounded-3 bg-warning bg-opacity-10 border border-warning">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-dark mb-0">
+                            <i class="bi bi-shield-check text-warning-emphasis me-1"></i>Tạm tính &amp; Chính sách Đặt cọc 5%
+                        </h6>
+                        <span class="badge bg-warning text-dark">Áp dụng mọi kênh đặt phòng</span>
+                    </div>
+                    <div class="row g-2 small mb-2">
+                        <div class="col-sm-4">
+                            <div class="p-2 bg-white rounded border text-center">
+                                <span class="text-muted d-block">Tiền phòng ban đầu</span>
+                                <strong id="previewRoomTotal" class="fs-6 text-dark">0 đ</strong>
+                            </div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="p-2 bg-white rounded border border-danger text-center">
+                                <span class="text-danger fw-semibold d-block">Tiền cọc bắt buộc (5%)</span>
+                                <strong id="previewDepositAmount" class="fs-6 text-danger">0 đ</strong>
+                            </div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="p-2 bg-white rounded border border-primary text-center">
+                                <span class="text-primary fw-semibold d-block">Còn lại khi trả phòng (95%)</span>
+                                <strong id="previewRemainingRoom" class="fs-6 text-primary">0 đ</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small text-muted mb-0">
+                        <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
+                        Tiền cọc bằng <strong>5% giá trị tiền phòng ban đầu</strong>. Sau khi hoàn thành lưu trú, quý khách chỉ thanh toán nốt <strong>phần còn lại + dịch vụ phát sinh</strong>. Nếu <strong>hủy phòng</strong> sau khi đã đặt cọc, quý khách sẽ <strong>mất 5% tiền cọc</strong> này.
+                    </div>
                 </div>
 
                 <!-- Mã giảm giá đền bù (nếu có) -->
@@ -230,6 +295,7 @@
                     rooms.forEach(r => {
                         const opt = document.createElement('option');
                         opt.value = r.id;
+                        opt.dataset.price = r.roomType.pricePerNight || 0;
                         opt.textContent = `Phòng ${r.roomNumber} - ${r.roomType.name} (${Number(r.roomType.pricePerNight).toLocaleString('vi-VN')} đ/đêm)`;
                         if (String(r.id) === String(previousSelectedRoom)) {
                             opt.selected = true;
@@ -237,14 +303,46 @@
                         roomSelectEl.appendChild(opt);
                     });
                 }
+                updateDepositPreview();
             })
             .catch(() => {
                 helperEl.innerHTML = '<span class="text-danger">Lỗi khi tải danh sách phòng trống.</span>';
             });
     }
 
-    checkInEl.addEventListener('change', () => updateAvailableRooms(true));
-    checkOutEl.addEventListener('change', () => updateAvailableRooms(false));
+    function updateDepositPreview() {
+        const roomTotalEl = document.getElementById('previewRoomTotal');
+        const depositEl = document.getElementById('previewDepositAmount');
+        const remainingEl = document.getElementById('previewRemainingRoom');
+        const switchAmtEl = document.getElementById('switchDepositAmt');
+
+        const selectedOpt = roomSelectEl ? roomSelectEl.options[roomSelectEl.selectedIndex] : null;
+        const pricePerNight = selectedOpt ? Number(selectedOpt.dataset.price || 0) : 0;
+
+        let nights = 1;
+        if (checkInEl.value && checkOutEl.value && checkOutEl.value > checkInEl.value) {
+            const d1 = new Date(checkInEl.value);
+            const d2 = new Date(checkOutEl.value);
+            nights = Math.max(1, Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24)));
+        }
+
+        const roomTotal = Math.round(pricePerNight * nights);
+        const deposit5 = Math.round(roomTotal * 0.05);
+        const remaining95 = Math.max(0, roomTotal - deposit5);
+
+        const fmt = n => n.toLocaleString('en-US') + ' đ';
+        if (roomTotalEl) roomTotalEl.textContent = fmt(roomTotal);
+        if (depositEl) depositEl.textContent = fmt(deposit5);
+        if (remainingEl) remainingEl.textContent = fmt(remaining95);
+        if (switchAmtEl) switchAmtEl.textContent = fmt(deposit5);
+    }
+
+    checkInEl.addEventListener('change', () => { updateAvailableRooms(true); updateDepositPreview(); });
+    checkOutEl.addEventListener('change', () => { updateAvailableRooms(false); updateDepositPreview(); });
+    if (roomSelectEl) {
+        roomSelectEl.addEventListener('change', updateDepositPreview);
+    }
+    updateDepositPreview();
 </script>
 </body>
 </html>

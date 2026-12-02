@@ -82,13 +82,17 @@ public class PaymentApiController {
         if (grandTotal.compareTo(BigDecimal.ZERO) < 0) {
             grandTotal = BigDecimal.ZERO;
         }
+        BigDecimal depositDeducted = invoiceService.calculateDepositDeducted(booking);
+        BigDecimal remainingDue = invoiceService.calculateRemainingDue(booking, grandTotal);
 
-        String qrUrl = sepayPaymentService.generateVietQrUrl(bookingId, grandTotal);
+        String qrUrl = sepayPaymentService.generateVietQrUrl(bookingId, remainingDue);
 
         return ResponseEntity.ok(Map.of(
                 "bookingId", bookingId,
                 "customerName", booking.getCustomer().getFullName(),
-                "amount", grandTotal,
+                "grandTotal", grandTotal,
+                "depositDeducted", depositDeducted,
+                "amount", remainingDue,
                 "bankName", sepayPaymentService.getBankName(),
                 "bankAccount", sepayPaymentService.getBankAccount(),
                 "accountName", sepayPaymentService.getAccountName(),
@@ -114,7 +118,8 @@ public class PaymentApiController {
             if (grandTotal.compareTo(BigDecimal.ZERO) < 0) {
                 grandTotal = BigDecimal.ZERO;
             }
-            isPaid = sepayPaymentService.checkTransactionFromSepayApi(bookingId, grandTotal);
+            BigDecimal remainingDue = invoiceService.calculateRemainingDue(booking, grandTotal);
+            isPaid = sepayPaymentService.checkTransactionFromSepayApi(bookingId, remainingDue);
             if (isPaid) {
                 booking = bookingService.findById(bookingId);
             }
@@ -123,6 +128,7 @@ public class PaymentApiController {
         return ResponseEntity.ok(Map.of(
                 "bookingId", bookingId,
                 "paid", isPaid,
+                "depositPaid", Boolean.TRUE.equals(booking.getDepositPaid()),
                 "status", booking.getStatus()
         ));
     }

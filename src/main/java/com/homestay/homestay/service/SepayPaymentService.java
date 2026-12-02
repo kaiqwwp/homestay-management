@@ -79,11 +79,23 @@ public class SepayPaymentService {
         return prefix + bookingId;
     }
 
+    public String getDepositTransferContent(Long bookingId) {
+        return "COC" + bookingId;
+    }
+
     public String generateVietQrUrl(Long bookingId, BigDecimal amount) {
         String content = getTransferContent(bookingId);
-        String encodedContent = URLEncoder.encode(content, StandardCharsets.UTF_8);
+        return buildVietQrUrl(content, amount);
+    }
 
-        long amt = (amount != null) ? amount.longValue() : 0L;
+    public String generateDepositVietQrUrl(Long bookingId, BigDecimal depositAmount) {
+        String content = getDepositTransferContent(bookingId);
+        return buildVietQrUrl(content, depositAmount);
+    }
+
+    private String buildVietQrUrl(String content, BigDecimal amount) {
+        String encodedContent = URLEncoder.encode(content, StandardCharsets.UTF_8);
+        long amt = (amount != null && amount.compareTo(BigDecimal.ZERO) > 0) ? amount.longValue() : 0L;
 
         // URL chuẩn sinh mã QR SePay (MBBank / VietQR)
         return "https://qr.sepay.vn/img?acc=" + URLEncoder.encode(bankAccount.trim(), StandardCharsets.UTF_8) +
@@ -147,6 +159,36 @@ public class SepayPaymentService {
 
         log.info("Nhận SePay Webhook - Nội dung: {}, Số tiền: {}", content, payload.getTransferAmount());
 
+        // 1. Kiểm tra chuyển khoản ĐẶT CỌC 5% (nội dung COC<bookingId>)
+        Pattern depositPattern = Pattern.compile("(?i)COC[\\s\\-_]*0*(\\d+)");
+        Matcher depositMatcher = depositPattern.matcher(content);
+        if (depositMatcher.find()) {
+            Long bookingId = Long.parseLong(depositMatcher.group(1));
+            Optional<Booking> optBooking = bookingRepository.findById(bookingId);
+            if (optBooking.isPresent()) {
+                Booking booking = optBooking.get();
+                if (!Boolean.TRUE.equals(booking.getDepositPaid())
+                        && ("PENDING".equalsIgnoreCase(booking.getStatus())
+                            || "BOOKED".equalsIgnoreCase(booking.getStatus())
+                            || "CHECKED_IN".equalsIgnoreCase(booking.getStatus()))) {
+                    BigDecimal requiredDeposit = booking.getDepositAmount() != null ? booking.getDepositAmount() : BigDecimal.ZERO;
+                    if (payload.getTransferAmount() == null || payload.getTransferAmount().compareTo(requiredDeposit) < 0) {
+                        log.warn("SePay Webhook CỌC bị từ chối: Số tiền chuyển ({}) nhỏ hơn tiền cọc 5% ({}) cho Booking #{}",
+                                payload.getTransferAmount(), requiredDeposit, bookingId);
+                        return false;
+                    }
+                    booking.setDepositPaid(true);
+                    booking.setDepositPaidAt(java.time.LocalDateTime.now());
+                    booking.setDepositForfeited(false);
+                    bookingRepository.save(booking);
+                    log.info("SePay Webhook: Đã xác nhận tự động đặt cọc 5% ({}) cho Booking #{}", requiredDeposit, bookingId);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 2. Kiểm tra chuyển khoản THANH TOÁN PHẦN CÒN LẠI / CUỐI KỲ (HOMESTAY<bookingId>)
         String prefix = (transferPrefix != null && !transferPrefix.isBlank()) ? transferPrefix.trim() : "HOMESTAY";
         Pattern pattern = Pattern.compile("(?i)(?:" + Pattern.quote(prefix) + "|HOMESTAY|HD|BOOKING)[\\s\\-_]*0*(\\d+)");
         Matcher matcher = pattern.matcher(content);
@@ -167,10 +209,17 @@ public class SepayPaymentService {
                     if (grandTotal.compareTo(BigDecimal.ZERO) < 0) {
                         grandTotal = BigDecimal.ZERO;
                     }
+                    BigDecimal depositDeducted = (Boolean.TRUE.equals(booking.getDepositPaid()) && booking.getDepositAmount() != null)
+                            ? booking.getDepositAmount().max(BigDecimal.ZERO)
+                            : BigDecimal.ZERO;
+                    BigDecimal remainingDue = grandTotal.subtract(depositDeducted);
+                    if (remainingDue.compareTo(BigDecimal.ZERO) < 0) {
+                        remainingDue = BigDecimal.ZERO;
+                    }
 
-                    if (payload.getTransferAmount() == null || payload.getTransferAmount().compareTo(grandTotal) < 0) {
-                        log.warn("SePay Webhook bị từ chối: Số tiền chuyển ({}) nhỏ hơn tổng cần thanh toán ({}) cho Booking #{}",
-                                payload.getTransferAmount(), grandTotal, bookingId);
+                    if (payload.getTransferAmount() == null || payload.getTransferAmount().compareTo(remainingDue) < 0) {
+                        log.warn("SePay Webhook bị từ chối: Số tiền chuyển ({}) nhỏ hơn số tiền còn lại cần thanh toán ({}) cho Booking #{}",
+                                payload.getTransferAmount(), remainingDue, bookingId);
                         return false;
                     }
 

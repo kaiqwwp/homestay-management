@@ -262,6 +262,9 @@
                                 Hoàn tất/TT: <strong class="text-success" th:text="${paidOrCompletedCount}">0</strong> &bull;
                                 Hủy/Từ chối: <strong class="text-danger" th:text="${cancelledOrRejectedCount}">0</strong>
                             </span>
+                            <div class="small text-danger mt-1" th:if="${forfeitedDepositTotal != null and forfeitedDepositTotal > 0}">
+                                <i class="bi bi-piggy-bank-fill me-1"></i>Cọc 5% giữ lại (đơn hủy): <strong th:text="${#numbers.formatDecimal(forfeitedDepositTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
+                            </div>
                         </div>
                         <div class="bg-secondary bg-opacity-10 text-secondary p-3 rounded-circle fs-4">
                             <i class="bi bi-calendar2-check-fill"></i>

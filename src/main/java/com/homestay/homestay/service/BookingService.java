@@ -16,13 +16,19 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 @Service
 public class BookingService {
+
+    public static final BigDecimal DEPOSIT_RATE_PERCENT = new BigDecimal("5");
 
     private final BookingRepository bookingRepository;
     private final CustomerRepository customerRepository;
@@ -72,6 +78,30 @@ public class BookingService {
 
     public List<Booking> findAll() {
         return bookingRepository.findAll();
+    }
+
+    public BigDecimal calculateInitialRoomTotal(Room room, LocalDate checkIn, LocalDate checkOut) {
+        if (room == null || room.getRoomType() == null || room.getRoomType().getPricePerNight() == null) {
+            return BigDecimal.ZERO;
+        }
+        long nights = (checkIn != null && checkOut != null) ? ChronoUnit.DAYS.between(checkIn, checkOut) : 1L;
+        if (nights <= 0) {
+            nights = 1L;
+        }
+        return room.getRoomType().getPricePerNight().multiply(BigDecimal.valueOf(nights));
+    }
+
+    /**
+     * Tính tiền đặt cọc bắt buộc = 5% giá trị tiền phòng ban đầu (chưa gồm dịch vụ phát sinh).
+     * Áp dụng cho toàn bộ phương thức đặt phòng (Website, Hotline, OTA, Mạng xã hội, Tại quầy).
+     */
+    public BigDecimal calculateRequiredDeposit(Room room, LocalDate checkIn, LocalDate checkOut) {
+        BigDecimal roomTotal = calculateInitialRoomTotal(room, checkIn, checkOut);
+        if (roomTotal.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        return roomTotal.multiply(DEPOSIT_RATE_PERCENT)
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
     }
 
     public Booking findById(Long id) {
@@ -141,10 +171,36 @@ public class BookingService {
         booking.setRoom(room);
         booking.setCheckIn(dto.getCheckIn());
         booking.setCheckOut(dto.getCheckOut());
-        // Đơn đặt phòng từ giao diện khách hàng bắt đầu ở trạng thái PENDING (Chờ khách sạn chấp nhận/từ chối)
-        booking.setStatus(isInternalOrTestCall ? "BOOKED" : "PENDING");
+
+        LocalDateTime now = LocalDateTime.now();
+        boolean directBookWithoutConfirm = isInternalOrTestCall || dto.isCreatedByStaff();
+        BigDecimal requiredDeposit = calculateRequiredDeposit(room, dto.getCheckIn(), dto.getCheckOut());
+        booking.setDepositAmount(requiredDeposit);
+        booking.setDepositForfeited(false);
+
+        if (directBookWithoutConfirm) {
+            // Admin / Staff đặt hộ khách (Hotline, OTA, Mạng xã hội, Tại quầy): không cần bước duyệt -> chuyển thẳng BOOKED chờ Check-in
+            booking.setStatus("BOOKED");
+            booking.setApprovedAt(now);
+            String src = (dto.getBookingSource() != null && !dto.getBookingSource().isBlank())
+                    ? dto.getBookingSource().trim().toUpperCase()
+                    : "HOTLINE";
+            booking.setBookingSource(src);
+            if (Boolean.TRUE.equals(dto.getDepositPaid())) {
+                booking.setDepositPaid(true);
+                booking.setDepositPaidAt(now);
+            } else {
+                booking.setDepositPaid(false);
+            }
+        } else {
+            // Khách hàng tự đặt trên Website: bắt đầu ở PENDING (chờ khách sạn duyệt)
+            booking.setStatus("PENDING");
+            booking.setBookingSource("WEBSITE");
+            booking.setDepositPaid(false);
+        }
+
         booking.setNote(dto.getNote());
-        booking.setCreatedAt(LocalDateTime.now());
+        booking.setCreatedAt(now);
 
         // Áp dụng mã giảm giá đền bù (nếu khách nhập)
         if (dto.getVoucherCode() != null && !dto.getVoucherCode().trim().isEmpty()) {
@@ -168,13 +224,64 @@ public class BookingService {
         }
         if (realtimeEventService != null) {
             DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-            String msg = String.format("Yêu cầu đặt phòng mới #%d (Chờ duyệt): Khách %s đặt Phòng %s (%s - %s)",
-                    saved.getId(),
-                    customer.getFullName(),
-                    room.getRoomNumber(),
-                    saved.getCheckIn().format(fmt),
-                    saved.getCheckOut().format(fmt));
+            String msg;
+            if ("BOOKED".equalsIgnoreCase(saved.getStatus())) {
+                msg = String.format("Đơn đặt hộ mới #%d (%s - Chờ Check-in): Khách %s đặt Phòng %s (%s - %s)%s",
+                        saved.getId(),
+                        saved.getBookingSourceLabel(),
+                        customer.getFullName(),
+                        room.getRoomNumber(),
+                        saved.getCheckIn().format(fmt),
+                        saved.getCheckOut().format(fmt),
+                        Boolean.TRUE.equals(saved.getDepositPaid()) ? " [Đã cọc 5%]" : " [Chưa cọc 5%]");
+            } else {
+                msg = String.format("Yêu cầu đặt phòng mới #%d (Chờ duyệt): Khách %s đặt Phòng %s (%s - %s)",
+                        saved.getId(),
+                        customer.getFullName(),
+                        room.getRoomNumber(),
+                        saved.getCheckIn().format(fmt),
+                        saved.getCheckOut().format(fmt));
+            }
             realtimeEventService.publishBookingEvent("BOOKING_CREATED", saved, msg);
+        }
+        return saved;
+    }
+
+    /**
+     * Xác nhận khách hàng đã đóng tiền đặt cọc 5% giá trị tiền phòng ban đầu.
+     */
+    @Transactional
+    public Booking confirmDeposit(Long id) {
+        Booking booking = findById(id);
+        if ("CANCELLED".equalsIgnoreCase(booking.getStatus())
+                || "REJECTED".equalsIgnoreCase(booking.getStatus())
+                || "PAID".equalsIgnoreCase(booking.getStatus())
+                || "CHECKED_OUT".equalsIgnoreCase(booking.getStatus())) {
+            throw new BusinessException("Không thể xác nhận tiền cọc cho đơn đã thanh toán, hoàn tất hoặc đã hủy.");
+        }
+        if (Boolean.TRUE.equals(booking.getDepositPaid())) {
+            throw new BusinessException("Đơn đặt phòng #" + id + " đã được xác nhận đặt cọc 5% trước đó.");
+        }
+
+        BigDecimal depositAmt = booking.getDepositAmount();
+        if (depositAmt == null || depositAmt.compareTo(BigDecimal.ZERO) <= 0) {
+            depositAmt = calculateRequiredDeposit(booking.getRoom(), booking.getCheckIn(), booking.getCheckOut());
+            booking.setDepositAmount(depositAmt);
+        }
+
+        booking.setDepositPaid(true);
+        booking.setDepositPaidAt(LocalDateTime.now());
+        booking.setDepositForfeited(false);
+        Booking saved = bookingRepository.save(booking);
+
+        if (realtimeEventService != null) {
+            String amtStr = new DecimalFormat("#,##0").format(depositAmt) + " đ";
+            String msg = String.format("Đã xác nhận nhận cọc 5%% (%s) cho Đơn #%d (Phòng %s - Khách %s). Khi hoàn tất lưu trú chỉ cần thanh toán phần còn lại!",
+                    amtStr,
+                    saved.getId(),
+                    saved.getRoom().getRoomNumber(),
+                    saved.getCustomer().getFullName());
+            realtimeEventService.publishBookingEvent("BOOKING_DEPOSIT_PAID", saved, msg);
         }
         return saved;
     }
@@ -313,12 +420,24 @@ public class BookingService {
         }
 
         booking.setStatus("CANCELLED");
+        boolean forfeited = false;
+        if (Boolean.TRUE.equals(booking.getDepositPaid())
+                && booking.getDepositAmount() != null
+                && booking.getDepositAmount().compareTo(BigDecimal.ZERO) > 0) {
+            // Chính sách: Hủy đơn sau khi đã đặt cọc -> mất 5% tiền cọc
+            booking.setDepositForfeited(true);
+            forfeited = true;
+        }
         Booking saved = bookingRepository.save(booking);
         if (realtimeEventService != null) {
-            String msg = String.format("Hủy đơn #%d: Đơn đặt Phòng %s của khách %s đã bị hủy",
+            String forfeitNote = forfeited
+                    ? " — MẤT CỌC 5% (" + new DecimalFormat("#,##0").format(saved.getDepositAmount()) + " đ) theo chính sách hủy phòng!"
+                    : "";
+            String msg = String.format("Hủy đơn #%d: Đơn đặt Phòng %s của khách %s đã bị hủy%s",
                     saved.getId(),
-                    saved.getRoom().getRoomNumber(),
-                    saved.getCustomer().getFullName());
+                    saved.getRoom() != null ? saved.getRoom().getRoomNumber() : "",
+                    saved.getCustomer() != null ? saved.getCustomer().getFullName() : "",
+                    forfeitNote);
             realtimeEventService.publishBookingEvent("BOOKING_CANCELLED", saved, msg);
         }
         return saved;

@@ -146,8 +146,10 @@ public class BookingController {
             dto.setCustomerPhone(currentUser.getPhone());
             dto.setCustomerIdNumber(currentUser.getIdNumber());
             dto.setCustomerEmail(currentUser.getEmail());
+            dto.setBookingSource("WEBSITE");
             model.addAttribute("availableVouchers", bookingService.findAvailableVouchersByEmail(currentUser.getEmail()));
         } else {
+            dto.setBookingSource("HOTLINE");
             model.addAttribute("availableVouchers", Collections.emptyList());
         }
 
@@ -175,6 +177,16 @@ public class BookingController {
             dto.setCustomerPhone(currentUser.getPhone());
             dto.setCustomerIdNumber(currentUser.getIdNumber());
             dto.setCustomerEmail(currentUser.getEmail());
+            // Khách hàng đặt trên website luôn qua bước duyệt và không tự đánh dấu đã cọc
+            dto.setCreatedByStaff(false);
+            dto.setBookingSource("WEBSITE");
+            dto.setDepositPaid(false);
+        } else if (Boolean.TRUE.equals(securityUserAdvice.isStaffOrAdmin())) {
+            // Admin / Staff đặt hộ (Hotline / OTA / Mạng xã hội / Tại quầy): không cần bước duyệt -> BOOKED chờ Check-in
+            dto.setCreatedByStaff(true);
+            if (dto.getBookingSource() == null || dto.getBookingSource().isBlank() || "WEBSITE".equalsIgnoreCase(dto.getBookingSource())) {
+                dto.setBookingSource("HOTLINE");
+            }
         }
 
         if (dto.getCustomerFullName() == null || dto.getCustomerFullName().trim().isEmpty()) {
@@ -208,10 +220,22 @@ public class BookingController {
             Booking created = bookingService.create(dto);
             String checkInFormatted = created.getCheckIn().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
             String checkOutFormatted = created.getCheckOut().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-            redirectAttributes.addFlashAttribute("successMessage",
-                    "Đã gửi yêu cầu đặt phòng (Mã đơn #" + created.getId() + " - Phòng " + created.getRoom().getRoomNumber() + ", từ " + checkInFormatted + " đến " + checkOutFormatted + ")! " +
-                    "Yêu cầu của quý khách đang chờ khách sạn xác nhận.");
-            return "redirect:/bookings";
+            if ("BOOKED".equalsIgnoreCase(created.getStatus())) {
+                String depositInfo = Boolean.TRUE.equals(created.getDepositPaid())
+                        ? "Đã thu cọc 5% (" + String.format("%,.0f", created.getDepositAmount()) + " đ)."
+                        : "Chưa thu cọc 5% (" + String.format("%,.0f", created.getDepositAmount()) + " đ).";
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Đã tạo đơn đặt phòng hộ #" + created.getId() + " (" + created.getBookingSourceLabel() + " - Phòng "
+                                + created.getRoom().getRoomNumber() + ", " + checkInFormatted + " → " + checkOutFormatted
+                                + ")! Đơn đã chuyển thẳng sang trạng thái CHỜ CHECK-IN (BOOKED), không cần duyệt. " + depositInfo);
+                return "redirect:/bookings/" + created.getId();
+            } else {
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Đã gửi yêu cầu đặt phòng (Mã đơn #" + created.getId() + " - Phòng " + created.getRoom().getRoomNumber()
+                                + ", từ " + checkInFormatted + " đến " + checkOutFormatted + ")! Yêu cầu đang chờ khách sạn xác nhận. Tiền cọc 5% giá phòng: "
+                                + String.format("%,.0f", created.getDepositAmount()) + " đ.");
+                return "redirect:/bookings/" + created.getId();
+            }
         } catch (BusinessException ex) {
             model.addAttribute("errorMessage", ex.getMessage());
             populateBookingFormModel(dto, currentUser, today, model);
@@ -234,6 +258,15 @@ public class BookingController {
             grandTotal = BigDecimal.ZERO;
         }
 
+        // Tiền đặt cọc 5% giá phòng ban đầu & số tiền còn lại phải thanh toán sau khi trừ cọc
+        BigDecimal requiredDeposit = (booking.getDepositAmount() != null && booking.getDepositAmount().compareTo(BigDecimal.ZERO) > 0)
+                ? booking.getDepositAmount()
+                : bookingService.calculateRequiredDeposit(booking.getRoom(), booking.getCheckIn(), booking.getCheckOut());
+        boolean depositPaid = Boolean.TRUE.equals(booking.getDepositPaid());
+        boolean depositForfeited = Boolean.TRUE.equals(booking.getDepositForfeited());
+        BigDecimal depositDeducted = depositPaid ? requiredDeposit : BigDecimal.ZERO;
+        BigDecimal remainingDue = invoiceService.calculateRemainingDue(booking, grandTotal);
+
         model.addAttribute("title", "Chi tiết đơn đặt phòng #" + booking.getId());
         model.addAttribute("booking", booking);
         model.addAttribute("bookingServices", bookingServices);
@@ -242,19 +275,41 @@ public class BookingController {
         model.addAttribute("serviceTotal", serviceTotal);
         model.addAttribute("discountAmount", discountAmount);
         model.addAttribute("grandTotal", grandTotal);
+        model.addAttribute("requiredDeposit", requiredDeposit);
+        model.addAttribute("depositPaid", depositPaid);
+        model.addAttribute("depositForfeited", depositForfeited);
+        model.addAttribute("depositDeducted", depositDeducted);
+        model.addAttribute("remainingDue", remainingDue);
 
         model.addAttribute("services", serviceItemService.findAll());
         model.addAttribute("addServiceDto", new AddBookingServiceDto());
         model.addAttribute("paymentDto", new PaymentDto());
 
-        // Thông tin thanh toán Online qua QR SePay MB Bank
-        model.addAttribute("sepayQrUrl", sepayPaymentService.generateVietQrUrl(booking.getId(), grandTotal));
+        // QR SePay MB Bank cho thanh toán phần CÒN LẠI (sau khi đã trừ cọc 5% + cộng dịch vụ phát sinh)
+        model.addAttribute("sepayQrUrl", sepayPaymentService.generateVietQrUrl(booking.getId(), remainingDue));
         model.addAttribute("sepayBankName", sepayPaymentService.getBankName());
         model.addAttribute("sepayBankAccount", sepayPaymentService.getBankAccount());
         model.addAttribute("sepayAccountName", sepayPaymentService.getAccountName());
         model.addAttribute("sepayTransferContent", sepayPaymentService.getTransferContent(booking.getId()));
 
+        // QR SePay MB Bank riêng cho thanh toán ĐẶT CỌC 5% ban đầu
+        model.addAttribute("sepayDepositQrUrl", sepayPaymentService.generateDepositVietQrUrl(booking.getId(), requiredDeposit));
+        model.addAttribute("sepayDepositTransferContent", sepayPaymentService.getDepositTransferContent(booking.getId()));
+
         return "bookings/detail";
+    }
+
+    @PostMapping("/{id}/confirm-deposit")
+    public String confirmDeposit(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+        try {
+            Booking updated = bookingService.confirmDeposit(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã xác nhận thu tiền đặt cọc 5% (" + String.format("%,.0f", updated.getDepositAmount())
+                            + " đ) cho Đơn #" + updated.getId() + "! Khi trả phòng khách chỉ cần thanh toán phần còn lại + dịch vụ phát sinh.");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/bookings/" + id;
     }
 
     @PostMapping("/{id}/approve")
@@ -314,13 +369,19 @@ public class BookingController {
         Booking booking = bookingService.findById(id);
         assertCanAccessBooking(booking);
         try {
-            bookingService.cancel(id);
-            redirectAttributes.addFlashAttribute("successMessage", "Đã hủy đơn đặt phòng!");
+            Booking cancelled = bookingService.cancel(id);
+            if (Boolean.TRUE.equals(cancelled.getDepositForfeited())) {
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Đã hủy đơn đặt phòng #" + cancelled.getId() + ". Theo chính sách đặt phòng, tiền cọc 5% ("
+                                + String.format("%,.0f", cancelled.getDepositAmount()) + " đ) sẽ không được hoàn lại.");
+            } else {
+                redirectAttributes.addFlashAttribute("successMessage", "Đã hủy đơn đặt phòng #" + cancelled.getId() + "!");
+            }
         } catch (BusinessException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
             return "redirect:/bookings/" + id;
         }
-        return "redirect:/bookings";
+        return "redirect:/bookings/" + id;
     }
 
     @GetMapping("/calendar")

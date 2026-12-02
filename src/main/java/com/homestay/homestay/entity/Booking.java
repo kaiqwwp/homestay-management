@@ -3,6 +3,7 @@ package com.homestay.homestay.entity;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.ToString;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -85,6 +86,24 @@ public class Booking {
     @Column(name = "checked_out_at")
     private LocalDateTime checkedOutAt;
 
+    // Nguồn đặt phòng: WEBSITE, HOTLINE, OTA, SOCIAL, WALK_IN
+    @Column(name = "booking_source", length = 30)
+    private String bookingSource = "WEBSITE";
+
+    // Chính sách đặt cọc 5% giá trị tiền phòng ban đầu (áp dụng cho mọi phương thức đặt phòng)
+    @Column(name = "deposit_amount")
+    private BigDecimal depositAmount = BigDecimal.ZERO;
+
+    @Column(name = "deposit_paid")
+    private Boolean depositPaid = false;
+
+    @Column(name = "deposit_paid_at")
+    private LocalDateTime depositPaidAt;
+
+    // Nếu khách hủy đơn sau khi đã cọc -> mất 5% tiền cọc
+    @Column(name = "deposit_forfeited")
+    private Boolean depositForfeited = false;
+
     @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @ToString.Exclude
     private List<BookingServiceItem> bookingServices = new ArrayList<>();
@@ -92,4 +111,17 @@ public class Booking {
     @OneToOne(mappedBy = "booking", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @ToString.Exclude
     private Invoice invoice;
+
+    public String getBookingSourceLabel() {
+        if (bookingSource == null || bookingSource.isBlank() || "WEBSITE".equalsIgnoreCase(bookingSource)) {
+            return "Website";
+        }
+        return switch (bookingSource.toUpperCase()) {
+            case "HOTLINE" -> "Hotline";
+            case "OTA" -> "Nền tảng OTA";
+            case "SOCIAL" -> "Mạng xã hội";
+            case "WALK_IN" -> "Tại quầy";
+            default -> bookingSource;
+        };
+    }
 }
