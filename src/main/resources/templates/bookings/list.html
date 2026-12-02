@@ -251,7 +251,8 @@
 
                                 <!-- Nút Hủy đơn khi đơn đang PENDING hoặc BOOKED (Cảnh báo mất 5% nếu đã đặt cọc) -->
                                 <form th:if="${(b.status == 'PENDING' or b.status == 'BOOKED') and (isCustomer or isStaffOrAdmin)}" th:action="@{/bookings/{id}/cancel(id=${b.id})}" method="post" class="d-inline"
-                                      th:attr="onsubmit=${(b.depositPaid != null and b.depositPaid) ? 'return confirm(\'Đơn này ĐÃ ĐẶT CỌC 5%. Nếu hủy đơn, khách hàng sẽ MẤT 5% tiền cọc này theo chính sách! Bạn có chắc chắn muốn hủy?\');' : 'return confirm(\'Bạn có chắc chắn muốn hủy đơn đặt phòng này?\');'}">
+                                      th:attr="data-deposit-paid=${b.depositPaid != null and b.depositPaid}"
+                                      onsubmit="return confirmCancelBooking(this);">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
                                         <i class="bi bi-x-circle"></i> Hủy
                                     </button>

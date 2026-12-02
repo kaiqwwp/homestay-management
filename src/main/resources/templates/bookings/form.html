@@ -157,8 +157,8 @@
                         Tiền cọc bằng <strong>5% giá trị tiền phòng ban đầu</strong>. Sau khi hoàn thành lưu trú, quý khách chỉ thanh toán nốt <strong>phần còn lại + dịch vụ phát sinh</strong>. Nếu <strong>hủy phòng</strong> sau khi đã đặt cọc, quý khách sẽ <strong>mất 5% tiền cọc</strong> này.
                     </div>
 
-                    <!-- Khung QR SePay đặt cọc 5% hiển thị trực tiếp ngay khi chọn phòng -->
-                    <div id="formDepositQrBox" class="mt-3 p-3 bg-white rounded-3 border border-primary d-none"
+                    <!-- Khung QR SePay đặt cọc 5% chỉ hiển thị trên giao diện Khách hàng khi chọn phòng -->
+                    <div th:if="${isCustomer}" id="formDepositQrBox" class="mt-3 p-3 bg-white rounded-3 border border-primary d-none"
                          th:attr="data-bank=${sepayBankName},data-acc=${sepayBankAccount},data-acc-name=${sepayAccountName}">
                         <div class="row align-items-center g-3">
                             <div class="col-sm-4 text-center">

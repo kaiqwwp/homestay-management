@@ -68,8 +68,8 @@
                     </button>
                 </form>
 
-                <!-- Xác nhận đã thu tiền cọc 5% (Admin / Staff) -->
-                <form th:if="${!depositPaid and (booking.status == 'PENDING' or booking.status == 'BOOKED' or booking.status == 'CHECKED_IN') and isStaffOrAdmin}"
+                <!-- Xác nhận đã thu tiền cọc 5% (Chỉ dùng cho Admin / Staff với đơn đặt hộ ngoài Website: Hotline / OTA / Quầy; đơn Website tự động qua SePay) -->
+                <form th:if="${!depositPaid and booking.bookingSource != 'WEBSITE' and (booking.status == 'PENDING' or booking.status == 'BOOKED' or booking.status == 'CHECKED_IN') and isStaffOrAdmin}"
                       th:action="@{/bookings/{id}/confirm-deposit(id=${booking.id})}" method="post"
                       onsubmit="return confirm('Xác nhận đã thu tiền đặt cọc 5% giá trị phòng ban đầu từ khách hàng?');">
                     <button type="submit" class="btn btn-warning text-dark rounded-pill px-4 fw-semibold">
@@ -87,7 +87,8 @@
 
                 <!-- Nút Hủy khi PENDING hoặc BOOKED (Cảnh báo mất 5% cọc nếu đã đóng cọc) -->
                 <form th:if="${(booking.status == 'PENDING' or booking.status == 'BOOKED') and (isCustomer or isStaffOrAdmin)}" th:action="@{/bookings/{id}/cancel(id=${booking.id})}" method="post"
-                      th:attr="onsubmit=${depositPaid ? 'return confirm(\'Đơn này ĐÃ ĐẶT CỌC 5%. Nếu hủy phòng, khách hàng sẽ MẤT 5% tiền cọc này theo chính sách! Bạn có chắc chắn muốn hủy?\');' : 'return confirm(\'Bạn có chắc chắn muốn hủy đơn đặt phòng này?\');'}">
+                      th:attr="data-deposit-paid=${depositPaid}"
+                      onsubmit="return confirmCancelBooking(this);">
                     <button type="submit" class="btn btn-outline-danger rounded-pill px-3">
                         <i class="bi bi-x-circle me-1"></i> Hủy đơn
                     </button>
@@ -277,8 +278,9 @@
                             <i class="bi bi-info-circle-fill text-primary me-1"></i>
                             Áp dụng cho toàn bộ phương thức đặt phòng: Đặt cọc <strong>5% giá trị phòng ban đầu</strong>. Khi trả phòng chỉ cần thanh toán phần còn lại + dịch vụ phát sinh. <strong>Hủy phòng sau khi đã đặt cọc sẽ mất 5% tiền cọc.</strong>
                         </p>
-                        <!-- QR đặt cọc 5% SePay (Hiển thị trực tiếp cho khách hàng quét mã hoặc lễ tân đưa khách quét) -->
-                        <div class="p-3 rounded-3 bg-light border border-primary border-opacity-50 mt-2">
+
+                        <!-- CHỈ HIỂN THỊ QR ĐẶT CỌC 5% SEPAY TRÊN GIAO DIỆN KHÁCH HÀNG (TỰ ĐỘNG HÓA 100%) -->
+                        <div th:if="${isCustomer}" class="p-3 rounded-3 bg-light border border-primary border-opacity-50 mt-2">
                             <div class="row align-items-center g-3">
                                 <div class="col-sm-5 text-center">
                                     <div class="bg-white p-2 rounded-3 shadow-sm d-inline-block border">
@@ -314,7 +316,7 @@
                                     </div>
                                     <div id="depositPollingBox" class="alert alert-info py-2 px-3 small mb-2 d-flex align-items-center">
                                         <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                                        <span id="depositPollingText">Đang chờ chuyển khoản cọc 5%... Tự động xác nhận ngay khi nhận tiền.</span>
+                                        <span id="depositPollingText">Đang chờ chuyển khoản cọc 5%... Hệ thống SePay tự động xác nhận ngay khi nhận tiền.</span>
                                     </div>
                                     <button type="button" class="btn btn-primary btn-sm w-100 rounded-pill fw-semibold"
                                             onclick="checkDepositPaymentNow(false)">
@@ -322,6 +324,16 @@
                                     </button>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- GIAO DIỆN ADMIN / STAFF: Không hiện QR cọc; đơn Website tự động hóa qua SePay, chỉ đơn đặt hộ ngoài Website mới có xác nhận thủ công -->
+                        <div th:if="${isStaffOrAdmin and booking.bookingSource == 'WEBSITE'}" class="alert alert-info py-2 px-3 small mb-0 mt-2">
+                            <i class="bi bi-robot me-1"></i>
+                            Đơn đặt qua <strong>Website</strong>: Hệ thống SePay sẽ <strong>tự động xác nhận đặt cọc 5%</strong> ngay khi khách quét mã QR chuyển khoản (Quản trị viên / Lễ tân không cần xác nhận thủ công).
+                        </div>
+                        <div th:if="${isStaffOrAdmin and booking.bookingSource != 'WEBSITE'}" class="alert alert-warning py-2 px-3 small mb-0 mt-2">
+                            <i class="bi bi-piggy-bank-fill me-1"></i>
+                            Đơn đặt hộ qua <strong th:text="${booking.bookingSourceLabel}">Hotline</strong>: Khi khách chuyển khoản hoặc nộp cọc 5% (<strong th:text="${#numbers.formatDecimal(requiredDeposit, 0, 'COMMA', 0, 'POINT')} + ' đ'"></strong>), bấm nút <strong>Xác nhận đã thu cọc 5%</strong> ở góc trên.
                         </div>
                     </div>
                 </div>

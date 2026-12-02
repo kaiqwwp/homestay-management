@@ -307,11 +307,12 @@ public class BookingAvailabilityTest {
     }
 
     @Test
-    @DisplayName("Xác nhận thu cọc 5% (confirmDeposit) cập nhật depositPaid = true và lưu mốc thời gian")
+    @DisplayName("Xác nhận thu cọc 5% thủ công (confirmDeposit) cho đơn đặt hộ Hotline/OTA thành công; đơn Website bị chặn xác nhận tay")
     void testConfirmDeposit() {
         Booking booking = new Booking();
         booking.setId(53L);
-        booking.setStatus("PENDING");
+        booking.setStatus("BOOKED");
+        booking.setBookingSource("HOTLINE");
         booking.setCustomer(customer);
         booking.setRoom(room);
         booking.setCheckIn(LocalDate.now().plusDays(1));
@@ -327,5 +328,15 @@ public class BookingAvailabilityTest {
         assertTrue(Boolean.TRUE.equals(confirmed.getDepositPaid()));
         assertNotNull(confirmed.getDepositPaidAt());
         assertFalse(Boolean.TRUE.equals(confirmed.getDepositForfeited()));
+
+        // Đơn đặt qua Website phải tự động qua SePay -> không cho Admin/Staff confirm tay
+        Booking webBooking = new Booking();
+        webBooking.setId(54L);
+        webBooking.setStatus("BOOKED");
+        webBooking.setBookingSource("WEBSITE");
+        webBooking.setDepositPaid(false);
+        when(bookingRepository.findById(54L)).thenReturn(Optional.of(webBooking));
+
+        assertThrows(BusinessException.class, () -> bookingService.confirmDeposit(54L));
     }
 }

@@ -262,6 +262,10 @@ public class BookingService {
         if (Boolean.TRUE.equals(booking.getDepositPaid())) {
             throw new BusinessException("Đơn đặt phòng #" + id + " đã được xác nhận đặt cọc 5% trước đó.");
         }
+        if (booking.getBookingSource() == null || booking.getBookingSource().isBlank()
+                || "WEBSITE".equalsIgnoreCase(booking.getBookingSource())) {
+            throw new BusinessException("Đơn đặt qua Website sử dụng đặt cọc 5% tự động qua SePay, Admin/Lễ tân không cần xác nhận thủ công.");
+        }
 
         BigDecimal depositAmt = booking.getDepositAmount();
         if (depositAmt == null || depositAmt.compareTo(BigDecimal.ZERO) <= 0) {

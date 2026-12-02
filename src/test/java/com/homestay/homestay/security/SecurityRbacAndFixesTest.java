@@ -191,6 +191,10 @@ public class SecurityRbacAndFixesTest {
         MockHttpSession customerSession = loginAs("test1", "Vothanh1*");
         mockMvc.perform(get("/dashboard").session(customerSession)).andExpect(status().isOk());
         mockMvc.perform(get("/rooms").session(customerSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/bookings").session(customerSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/bookings/new").session(customerSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("formDepositQrBox")));
         mockMvc.perform(get("/users").session(customerSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/reports").session(customerSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/reports/analytics").session(customerSession)).andExpect(status().isForbidden());
@@ -234,7 +238,14 @@ public class SecurityRbacAndFixesTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF));
         mockMvc.perform(get("/customers").session(adminSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/bookings").session(adminSession)).andExpect(status().isOk());
         mockMvc.perform(get("/bookings/calendar").session(adminSession)).andExpect(status().isOk());
+        Optional<Booking> anyBooking = bookingRepository.findAll().stream().findFirst();
+        if (anyBooking.isPresent()) {
+            mockMvc.perform(get("/bookings/" + anyBooking.get().getId()).session(adminSession))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("depositQrSection")));
+        }
     }
 
     @Test

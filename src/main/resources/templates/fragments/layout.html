@@ -493,6 +493,13 @@
             return '';
         }
 
+        function confirmCancelBooking(formEl) {
+            const hasDeposit = formEl && formEl.getAttribute('data-deposit-paid') === 'true';
+            return confirm(hasDeposit
+                ? 'Đơn này ĐÃ ĐẶT CỌC 5%. Nếu hủy phòng, khách hàng sẽ MẤT 5% tiền cọc này theo chính sách! Bạn có chắc chắn muốn hủy?'
+                : 'Bạn có chắc chắn muốn hủy đơn đặt phòng này?');
+        }
+
         // AI Chatbot Widget Logic
         const chatToggleBtn = document.getElementById('aiChatToggleBtn');
         const chatCloseBtn = document.getElementById('aiChatCloseBtn');
