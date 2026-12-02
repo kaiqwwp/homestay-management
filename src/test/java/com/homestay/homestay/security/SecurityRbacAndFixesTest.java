@@ -221,6 +221,18 @@ public class SecurityRbacAndFixesTest {
                         .session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tổng doanh thu thực thu")));
+        mockMvc.perform(get("/reports/revenue.pdf")
+                        .param("month", "0")
+                        .param("minTotal", "100000")
+                        .session(adminSession))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF));
+        mockMvc.perform(get("/reports/bookings.pdf")
+                        .param("month", "0")
+                        .param("bookingStatus", "PAID")
+                        .session(adminSession))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF));
         mockMvc.perform(get("/customers").session(adminSession)).andExpect(status().isOk());
         mockMvc.perform(get("/bookings/calendar").session(adminSession)).andExpect(status().isOk());
     }
