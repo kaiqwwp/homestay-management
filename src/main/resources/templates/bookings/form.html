@@ -22,13 +22,10 @@
             <form th:action="@{/bookings}" th:object="${bookingDto}" method="post">
                 <!-- Khung dành riêng cho Admin / Lễ tân đặt phòng hộ (Hotline / OTA / Quầy -> bỏ qua duyệt, chờ Check-in ngay) -->
                 <div th:if="${isStaffOrAdmin}" class="p-3 mb-4 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25">
-                    <div class="d-flex align-items-center mb-2">
+                    <div class="d-flex align-items-center mb-3">
                         <i class="bi bi-headset text-primary fs-5 me-2"></i>
-                        <h6 class="fw-bold text-primary mb-0">Đặt phòng hộ khách (Không cần bước duyệt — Chuyển thẳng Chờ Check-in)</h6>
+                        <h6 class="fw-bold text-primary mb-0">Đặt phòng hộ khách</h6>
                     </div>
-                    <p class="small text-muted mb-3">
-                        Đơn do Quản trị viên / Lễ tân tạo cho khách đặt qua Hotline, Booking/Agoda, Mạng xã hội hoặc tại quầy sẽ tự động chuyển sang trạng thái <strong>Đã xác nhận (BOOKED)</strong> để chờ khách đến Check-in.
-                    </p>
                     <div class="row g-3 align-items-center">
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small mb-1">Nguồn / Kênh đặt phòng</label>
