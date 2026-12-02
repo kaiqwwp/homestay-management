@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Thống kê & Báo cáo số liệu thực tế')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: alerts}"></div>
+
+<div class="main-wrapper py-4">
+    <div class="container-fluid px-4">
+        <!-- Header & Chuyển nhanh giữa Xem số liệu thực tế vs Xuất PDF Jasper -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+            <div>
+                <h3 class="fw-bold mb-1 text-dark">
+                    <i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Báo cáo & Thống kê Số liệu Thực tế
+                </h3>
+                <p class="text-muted small mb-0">
+                    Dữ liệu thu thập trực tiếp từ hệ thống cho kỳ <strong class="text-primary" th:text="${periodLabel}">Tháng 12/2026</strong> — cho phép lọc sâu theo tháng, hạng phòng, trạng thái và ngưỡng số liệu.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/reports/analytics(year=${selectedYear}, month=0)}"
+                   class="btn btn-sm rounded-pill px-3"
+                   th:classappend="${selectedMonth == 0 ? 'btn-primary fw-semibold' : 'btn-outline-primary'}">
+                    <i class="bi bi-calendar-range me-1"></i>Xem cả năm <span th:text="${selectedYear}">2026</span>
+                </a>
+                <a th:href="@{/reports}" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Xuất PDF (Jasper Reports)
+                </a>
+            </div>
+        </div>
+
+        <!-- Bộ lọc Thời gian & Số liệu -->
+        <div class="card card-custom p-4 mb-4 shadow-sm border-top border-4 border-primary">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-funnel-fill text-primary me-2"></i>Bộ lọc kỳ báo cáo &amp; lọc theo số liệu
+                </h6>
+                <a th:href="@{/reports/analytics}" class="btn btn-link btn-sm text-decoration-none p-0 text-secondary">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Đặt lại bộ lọc
+                </a>
+            </div>
+            <form th:action="@{/reports/analytics}" method="get" class="row g-3 align-items-end">
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Tháng</label>
+                    <select name="month" class="form-select form-select-sm">
+                        <option value="0" th:selected="${selectedMonth == 0}">Tất cả 12 tháng</option>
+                        <option th:each="m : ${#numbers.sequence(1, 12)}"
+                                th:value="${m}"
+                                th:selected="${selectedMonth == m}"
+                                th:text="'Tháng ' + ${m}">Tháng 1</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-1">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Năm</label>
+                    <select name="year" class="form-select form-select-sm">
+                        <option th:each="y : ${availableYears}"
+                                th:value="${y}"
+                                th:selected="${selectedYear == y}"
+                                th:text="${y}">2026</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Hạng phòng</label>
+                    <select name="roomTypeId" class="form-select form-select-sm">
+                        <option value="">Tất cả hạng phòng</option>
+                        <option th:each="rt : ${availableRoomTypes}"
+                                th:value="${rt.id}"
+                                th:selected="${selectedRoomTypeId != null and selectedRoomTypeId == rt.id}"
+                                th:text="${rt.name}">Phòng đơn</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Phương thức TT</label>
+                    <select name="paymentMethod" class="form-select form-select-sm">
+                        <option value="">Tất cả phương thức</option>
+                        <option th:each="pm : ${availablePaymentMethods}"
+                                th:value="${pm}"
+                                th:selected="${selectedPaymentMethod == pm}"
+                                th:text="${pm}">Tiền mặt</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái đơn</label>
+                    <select name="bookingStatus" class="form-select form-select-sm">
+                        <option value="" th:selected="${selectedBookingStatus == ''}">Tất cả trạng thái</option>
+                        <option value="PENDING" th:selected="${selectedBookingStatus == 'PENDING'}">Chờ xác nhận (PENDING)</option>
+                        <option value="BOOKED" th:selected="${selectedBookingStatus == 'BOOKED'}">Đã chấp nhận (BOOKED)</option>
+                        <option value="CHECKED_IN" th:selected="${selectedBookingStatus == 'CHECKED_IN'}">Đang ở (CHECKED_IN)</option>
+                        <option value="PAID" th:selected="${selectedBookingStatus == 'PAID'}">Đã thanh toán (PAID)</option>
+                        <option value="CHECKED_OUT" th:selected="${selectedBookingStatus == 'CHECKED_OUT'}">Hoàn tất (CHECKED_OUT)</option>
+                        <option value="REJECTED" th:selected="${selectedBookingStatus == 'REJECTED'}">Từ chối (REJECTED)</option>
+                        <option value="CANCELLED" th:selected="${selectedBookingStatus == 'CANCELLED'}">Đã hủy (CANCELLED)</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Sắp xếp theo số liệu</label>
+                    <select name="sortBy" class="form-select form-select-sm">
+                        <option value="paidAtDesc" th:selected="${selectedSort == 'paidAtDesc'}">Ngày thanh toán mới nhất</option>
+                        <option value="totalDesc" th:selected="${selectedSort == 'totalDesc'}">Tổng hóa đơn cao → thấp</option>
+                        <option value="totalAsc" th:selected="${selectedSort == 'totalAsc'}">Tổng hóa đơn thấp → cao</option>
+                        <option value="serviceDesc" th:selected="${selectedSort == 'serviceDesc'}">Tiền dịch vụ cao nhất</option>
+                        <option value="nightsDesc" th:selected="${selectedSort == 'nightsDesc'}">Số đêm lưu trú dài nhất</option>
+                    </select>
+                </div>
+
+                <!-- Hàng lọc ngưỡng số liệu -->
+                <div class="col-6 col-md-3 col-xl-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Hóa đơn từ (VNĐ)</label>
+                    <input type="number" name="minTotal" min="0" step="50000" class="form-control form-control-sm"
+                           th:value="${minTotal}" placeholder="VD: 500000"/>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Hóa đơn đến (VNĐ)</label>
+                    <input type="number" name="maxTotal" min="0" step="50000" class="form-control form-control-sm"
+                           th:value="${maxTotal}" placeholder="VD: 3000000"/>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Số đêm tối thiểu</label>
+                    <input type="number" name="minNights" min="1" class="form-control form-control-sm"
+                           th:value="${minNights}" placeholder="VD: 2"/>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold flex-grow-1">
+                        <i class="bi bi-search me-1"></i>Lọc số liệu
+                    </button>
+                    <a th:href="@{/reports/analytics(year=${selectedYear}, month=0)}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                        Cả năm
+                    </a>
+                </div>
+            </form>
+        </div>
+
+        <!-- 6 Thẻ KPI Tổng hợp Thực tế -->
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-6 col-xl-4">
+                <div class="card card-custom p-3 h-100 border-start border-4 border-primary shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase">Tổng doanh thu thực thu</span>
+                            <h3 class="fw-bold my-1 text-primary"
+                                th:text="${#numbers.formatDecimal(grandRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</h3>
+                            <div class="small">
+                                <span th:if="${growthPercent != null}"
+                                      class="badge rounded-pill"
+                                      th:classappend="${growthPercent >= 0 ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}">
+                                    <i class="bi" th:classappend="${growthPercent >= 0 ? 'bi-graph-up-arrow' : 'bi-graph-down-arrow'}"></i>
+                                    <span th:text="${(growthPercent >= 0 ? '+' : '') + growthPercent + '% so với tháng trước'}"></span>
+                                </span>
+                                <span th:if="${growthPercent == null and selectedMonth > 0}" class="text-muted">
+                                    Kỳ <span th:text="${periodLabel}"></span> (tháng trước: <span th:text="${#numbers.formatDecimal(prevMonthRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</span>)
+                                </span>
+                                <span th:if="${selectedMonth == 0}" class="text-muted">Tổng hợp toàn năm <span th:text="${selectedYear}"></span></span>
+                            </div>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-circle fs-4">
+                            <i class="bi bi-cash-coin"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-4">
+                <div class="card card-custom p-3 h-100 border-start border-4 border-success shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase">Doanh thu Tiền phòng</span>
+                            <h3 class="fw-bold my-1 text-success"
+                                th:text="${#numbers.formatDecimal(roomRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</h3>
+                            <span class="small text-muted">
+                                Chiếm <strong class="text-success" th:text="${roomSharePct} + '%'">0%</strong> cơ cấu thu &bull;
+                                <strong th:text="${paidNights}">0</strong> đêm đã thu tiền
+                            </span>
+                        </div>
+                        <div class="bg-success bg-opacity-10 text-success p-3 rounded-circle fs-4">
+                            <i class="bi bi-door-open-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-4">
+                <div class="card card-custom p-3 h-100 border-start border-4 border-warning shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase">Doanh thu Dịch vụ &amp; Giảm giá</span>
+                            <h3 class="fw-bold my-1 text-warning-emphasis"
+                                th:text="${#numbers.formatDecimal(serviceRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</h3>
+                            <span class="small text-muted">
+                                Tỷ trọng <strong th:text="${serviceSharePct} + '%'">0%</strong> &bull;
+                                Giảm voucher: <strong class="text-danger" th:text="'-' + ${#numbers.formatDecimal(discountTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
+                            </span>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 text-warning-emphasis p-3 rounded-circle fs-4">
+                            <i class="bi bi-cup-hot-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-4">
+                <div class="card card-custom p-3 h-100 border-start border-4 border-info shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase">Hóa đơn đã thanh toán</span>
+                            <h3 class="fw-bold my-1 text-info" th:text="${invoiceCount} + ' hóa đơn'">0 hóa đơn</h3>
+                            <span class="small text-muted">
+                                Trung bình / hóa đơn: <strong class="text-dark" th:text="${#numbers.formatDecimal(avgInvoice, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
+                            </span>
+                        </div>
+                        <div class="bg-info bg-opacity-10 text-info p-3 rounded-circle fs-4">
+                            <i class="bi bi-receipt-cutoff"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-4">
+                <div class="card card-custom p-3 h-100 border-start border-4 border-secondary shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase">Lượt đặt phòng trong kỳ</span>
+                            <h3 class="fw-bold my-1 text-dark" th:text="${totalBookingsCount} + ' đơn'">0 đơn</h3>
+                            <span class="small text-muted">
+                                Tổng <strong th:text="${totalNightsBooked}">0</strong> đêm &bull;
+                                Hoàn tất/TT: <strong class="text-success" th:text="${paidOrCompletedCount}">0</strong> &bull;
+                                Hủy/Từ chối: <strong class="text-danger" th:text="${cancelledOrRejectedCount}">0</strong>
+                            </span>
+                        </div>
+                        <div class="bg-secondary bg-opacity-10 text-secondary p-3 rounded-circle fs-4">
+                            <i class="bi bi-calendar2-check-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-4">
+                <div class="card card-custom p-3 h-100 border-start border-4 border-danger shadow-sm">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="w-100 me-3">
+                            <span class="text-muted small fw-semibold text-uppercase">Công suất phòng hiện tại</span>
+                            <h3 class="fw-bold my-1 text-danger" th:text="${occupancyRate} + '%'">0%</h3>
+                            <div class="progress mb-1" style="height: 6px;">
+                                <div class="progress-bar bg-danger" role="progressbar"
+                                     th:style="'width: ' + ${occupancyRate} + '%'"></div>
+                            </div>
+                            <span class="small text-muted">
+                                Đang ở <strong class="text-danger" th:text="${occupiedRooms}">0</strong>/<span th:text="${totalRooms}">0</span>
+                                &bull; Trống <strong class="text-success" th:text="${availableRooms}">0</strong>
+                                &bull; Bảo trì <strong class="text-warning-emphasis" th:text="${maintenanceRooms}">0</strong>
+                            </span>
+                        </div>
+                        <div class="bg-danger bg-opacity-10 text-danger p-3 rounded-circle fs-4">
+                            <i class="bi bi-pie-chart-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Khu vực Biểu đồ trực quan dữ liệu thật -->
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-xl-8">
+                <div class="card card-custom p-4 h-100 shadow-sm">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                        <div>
+                            <h6 class="fw-bold mb-0 text-dark">
+                                <i class="bi bi-graph-up text-primary me-2"></i>
+                                <span th:text="${selectedMonth == 0 ? 'Biểu đồ Doanh thu 12 tháng năm ' + selectedYear : 'Biểu đồ Doanh thu theo ngày - ' + periodLabel}">Biểu đồ Doanh thu</span>
+                            </h6>
+                            <small class="text-muted">Phân tách cột tiền phòng + tiền dịch vụ kèm số lượng hóa đơn</small>
+                        </div>
+                    </div>
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="revenueTimelineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-xl-4">
+                <div class="card card-custom p-4 h-100 shadow-sm">
+                    <h6 class="fw-bold mb-1 text-dark">
+                        <i class="bi bi-pie-chart text-success me-2"></i>Cơ cấu Phương thức Thanh toán
+                    </h6>
+                    <small class="text-muted d-block mb-3">Tỷ trọng doanh thu thực thu theo kênh thanh toán</small>
+                    <div th:if="${#lists.isEmpty(paymentMethodLabels)}" class="text-center py-5 text-muted small">
+                        <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
+                        Chưa có dữ liệu hóa đơn khớp bộ lọc.
+                    </div>
+                    <div th:if="${!#lists.isEmpty(paymentMethodLabels)}" style="position: relative; height: 220px;">
+                        <canvas id="paymentMethodChart"></canvas>
+                    </div>
+                    <div th:if="${!#lists.isEmpty(paymentMethodLabels)}" class="mt-3 pt-2 border-top small">
+                        <div th:each="entry : ${paymentMethodCounts}" class="d-flex justify-content-between py-1">
+                            <span class="text-secondary fw-semibold" th:text="${entry.key}">Tiền mặt</span>
+                            <span class="badge bg-light text-dark border" th:text="${entry.value} + ' hóa đơn'">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tổng hợp theo Hạng phòng & Top Dịch vụ bán chạy -->
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-lg-7">
+                <div class="card card-custom p-4 h-100 shadow-sm">
+                    <h6 class="fw-bold mb-3 text-dark">
+                        <i class="bi bi-building-check text-primary me-2"></i>Hiệu suất Doanh thu theo Hạng phòng
+                    </h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light small text-secondary">
+                                <tr>
+                                    <th>Hạng phòng</th>
+                                    <th class="text-center">Số HĐ</th>
+                                    <th class="text-center">Số đêm</th>
+                                    <th class="text-end">Tiền phòng</th>
+                                    <th class="text-end">Dịch vụ</th>
+                                    <th class="text-end">Tổng thu</th>
+                                    <th style="width: 110px;">Tỷ trọng</th>
+                                </tr>
+                            </thead>
+                            <tbody class="small">
+                                <tr th:each="rt : ${roomTypeBreakdown}">
+                                    <td class="fw-bold text-dark" th:text="${rt.roomTypeName}">Phòng đôi</td>
+                                    <td class="text-center" th:text="${rt.invoiceCount}">0</td>
+                                    <td class="text-center" th:text="${rt.nights}">0</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(rt.roomRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(rt.serviceRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="text-end fw-bold text-primary" th:text="${#numbers.formatDecimal(rt.totalRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-1">
+                                            <div class="progress flex-grow-1" style="height: 6px;">
+                                                <div class="progress-bar bg-primary" th:style="'width:' + ${rt.sharePct} + '%'"></div>
+                                            </div>
+                                            <span class="text-muted" style="min-width: 36px;" th:text="${rt.sharePct} + '%'">0%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="card card-custom p-4 h-100 shadow-sm">
+                    <h6 class="fw-bold mb-3 text-dark">
+                        <i class="bi bi-trophy-fill text-warning me-2"></i>Top Dịch vụ phát sinh trong kỳ
+                    </h6>
+                    <div th:if="${#lists.isEmpty(topServices)}" class="text-center py-4 text-muted small">
+                        Chưa có dịch vụ phát sinh nào trong các hóa đơn đã lọc.
+                    </div>
+                    <div th:if="${!#lists.isEmpty(topServices)}" class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light small text-secondary">
+                                <tr>
+                                    <th>Dịch vụ</th>
+                                    <th class="text-center">Số lượng</th>
+                                    <th class="text-end">Doanh thu</th>
+                                </tr>
+                            </thead>
+                            <tbody class="small">
+                                <tr th:each="sv : ${topServices}">
+                                    <td class="fw-semibold text-dark" th:text="${sv.serviceName}">Ăn sáng</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-info bg-opacity-10 text-info-emphasis px-2"
+                                              th:text="${sv.totalQty} + ' ' + ${sv.unit}">2 suất</span>
+                                    </td>
+                                    <td class="text-end fw-bold text-success"
+                                        th:text="${#numbers.formatDecimal(sv.totalRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">100,000 đ</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bảng Dữ liệu Chi tiết (Tab Hóa đơn thực thu vs Tab Lượt đặt phòng) -->
+        <div class="card card-custom p-4 shadow-sm">
+            <ul class="nav nav-pills mb-3 gap-2" id="analyticsDetailTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active rounded-pill px-4 fw-semibold small" id="tab-invoices-btn"
+                            data-bs-toggle="pill" data-bs-target="#pane-invoices" type="button" role="tab">
+                        <i class="bi bi-receipt me-1"></i>Chi tiết Hóa đơn thực thu
+                        <span class="badge bg-white text-primary ms-1" th:text="${invoiceCount}">0</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link rounded-pill px-4 fw-semibold small" id="tab-bookings-btn"
+                            data-bs-toggle="pill" data-bs-target="#pane-bookings" type="button" role="tab">
+                        <i class="bi bi-calendar2-week me-1"></i>Chi tiết Lượt đặt phòng trong kỳ
+                        <span class="badge bg-secondary ms-1" th:text="${totalBookingsCount}">0</span>
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- TAB 1: HÓA ĐƠN THỰC THU -->
+                <div class="tab-pane fade show active" id="pane-invoices" role="tabpanel">
+                    <div th:if="${#lists.isEmpty(filteredInvoices)}" class="text-center py-5 text-muted">
+                        <i class="bi bi-search fs-1 d-block mb-2 opacity-25"></i>
+                        Không có hóa đơn nào khớp với bộ lọc số liệu trong kỳ <strong th:text="${periodLabel}"></strong>.
+                        <div class="mt-2">
+                            <a th:href="@{/reports/analytics(year=${selectedYear}, month=0)}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                Xem toàn bộ năm <span th:text="${selectedYear}"></span>
+                            </a>
+                        </div>
+                    </div>
+                    <div th:if="${!#lists.isEmpty(filteredInvoices)}" class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light text-secondary">
+                                <tr>
+                                    <th>Mã HĐ</th>
+                                    <th>Thời gian thu</th>
+                                    <th>Khách hàng</th>
+                                    <th>Phòng / Hạng</th>
+                                    <th class="text-center">Số đêm</th>
+                                    <th class="text-end">Tiền phòng</th>
+                                    <th class="text-end">Dịch vụ</th>
+                                    <th class="text-end">Giảm giá</th>
+                                    <th class="text-end">Tổng thực thu</th>
+                                    <th>Phương thức</th>
+                                    <th class="text-end">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="inv : ${filteredInvoices}">
+                                    <td class="fw-bold text-primary" th:text="'#' + ${inv.invoiceId}">#1</td>
+                                    <td th:text="${#temporals.format(inv.paidAt, 'dd/MM/yyyy HH:mm')}">01/12/2026</td>
+                                    <td>
+                                        <div class="fw-semibold text-dark" th:text="${inv.customerName}">Khách hàng</div>
+                                        <small class="text-muted" th:text="${inv.customerPhone}"></small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border fw-semibold" th:text="'P.' + ${inv.roomNumber}">P.101</span>
+                                        <small class="d-block text-muted" th:text="${inv.roomTypeName}"></small>
+                                    </td>
+                                    <td class="text-center fw-semibold" th:text="${inv.nights} + ' đêm'">1 đêm</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(inv.roomTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(inv.serviceTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="text-end text-danger"
+                                        th:text="${inv.discountAmount > 0 ? '-' + #numbers.formatDecimal(inv.discountAmount, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0 đ</td>
+                                    <td class="text-end fw-bold text-success"
+                                        th:text="${#numbers.formatDecimal(inv.total, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td>
+                                        <span class="badge bg-primary bg-opacity-10 text-primary" th:text="${inv.paymentMethod}">Tiền mặt</span>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <a th:href="@{/bookings/{id}(id=${inv.bookingId})}" class="btn btn-sm btn-outline-info rounded-pill py-0 px-2 me-1" title="Xem đơn đặt phòng">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a th:href="@{/reports/invoices/{id}.pdf(id=${inv.invoiceId})}" target="_blank" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2" title="Xuất hóa đơn PDF">
+                                            <i class="bi bi-file-pdf"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="table-light fw-bold">
+                                <tr>
+                                    <td colspan="4" class="text-end text-uppercase">Tổng cộng (<span th:text="${invoiceCount}">0</span> hóa đơn):</td>
+                                    <td class="text-center" th:text="${paidNights} + ' đêm'">0 đêm</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(roomRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(serviceRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="text-end text-danger" th:text="'-' + ${#numbers.formatDecimal(discountTotal, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="text-end text-primary fs-6" th:text="${#numbers.formatDecimal(grandRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 2: LƯỢT ĐẶT PHÒNG TRONG KỲ -->
+                <div class="tab-pane fade" id="pane-bookings" role="tabpanel">
+                    <div th:if="${#lists.isEmpty(filteredBookings)}" class="text-center py-5 text-muted">
+                        Không có đơn đặt phòng nào khớp bộ lọc trong kỳ <strong th:text="${periodLabel}"></strong>.
+                    </div>
+                    <div th:if="${!#lists.isEmpty(filteredBookings)}" class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light text-secondary">
+                                <tr>
+                                    <th>Mã đơn</th>
+                                    <th>Khách hàng</th>
+                                    <th>Phòng / Hạng</th>
+                                    <th>Nhận phòng</th>
+                                    <th>Trả phòng</th>
+                                    <th class="text-center">Số đêm</th>
+                                    <th>Trạng thái</th>
+                                    <th class="text-end">Chi tiết</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="b : ${filteredBookings}">
+                                    <td class="fw-bold text-muted" th:text="'#' + ${b.id}">#1</td>
+                                    <td>
+                                        <div class="fw-semibold text-dark" th:text="${b.customerName}">Khách hàng</div>
+                                        <small class="text-muted" th:text="${b.customerPhone}"></small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border fw-semibold" th:text="'P.' + ${b.roomNumber}">P.101</span>
+                                        <small class="d-block text-muted" th:text="${b.roomTypeName}"></small>
+                                    </td>
+                                    <td th:text="${#temporals.format(b.checkIn, 'dd/MM/yyyy')}">01/12/2026</td>
+                                    <td th:text="${#temporals.format(b.checkOut, 'dd/MM/yyyy')}">02/12/2026</td>
+                                    <td class="text-center fw-semibold" th:text="${b.nights} + ' đêm'">1 đêm</td>
+                                    <td>
+                                        <span th:if="${b.status == 'PENDING'}" class="badge bg-warning text-dark rounded-pill">Chờ xác nhận</span>
+                                        <span th:if="${b.status == 'BOOKED'}" class="badge badge-status-booked rounded-pill">Đã chấp nhận</span>
+                                        <span th:if="${b.status == 'CHECKED_IN'}" class="badge badge-status-checkedin rounded-pill">Đang ở</span>
+                                        <span th:if="${b.status == 'PAID'}" class="badge bg-info text-dark rounded-pill">Đã thanh toán</span>
+                                        <span th:if="${b.status == 'CHECKED_OUT'}" class="badge badge-status-checkedout rounded-pill">Hoàn tất</span>
+                                        <span th:if="${b.status == 'REJECTED'}" class="badge bg-danger rounded-pill">Từ chối</span>
+                                        <span th:if="${b.status == 'CANCELLED'}" class="badge badge-status-cancelled rounded-pill">Đã hủy</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <a th:href="@{/bookings/{id}(id=${b.id})}" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-3">
+                                            Xem
+                                        </a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+
+<!-- Chart.js 4 -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script th:inline="javascript">
+    const chartLabels = /*[[${chartLabels}]]*/ [];
+    const chartRoomData = /*[[${chartRoomData}]]*/ [];
+    const chartServiceData = /*[[${chartServiceData}]]*/ [];
+    const chartInvoiceCountData = /*[[${chartInvoiceCountData}]]*/ [];
+    const paymentLabels = /*[[${paymentMethodLabels}]]*/ [];
+    const paymentValues = /*[[${paymentMethodValues}]]*/ [];
+
+    const revCanvas = document.getElementById('revenueTimelineChart');
+    if (revCanvas && window.Chart) {
+        new Chart(revCanvas, {
+            type: 'bar',
+            data: {
+                labels: chartLabels,
+                datasets: [
+                    {
+                        label: 'Tiền phòng (VNĐ)',
+                        data: chartRoomData,
+                        backgroundColor: 'rgba(79, 70, 229, 0.82)',
+                        borderRadius: 6,
+                        stack: 'rev',
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'Tiền dịch vụ (VNĐ)',
+                        data: chartServiceData,
+                        backgroundColor: 'rgba(14, 165, 233, 0.82)',
+                        borderRadius: 6,
+                        stack: 'rev',
+                        yAxisID: 'y'
+                    },
+                    {
+                        type: 'line',
+                        label: 'Số hóa đơn',
+                        data: chartInvoiceCountData,
+                        borderColor: '#f59e0b',
+                        backgroundColor: '#f59e0b',
+                        tension: 0.3,
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                if (ctx.dataset.yAxisID === 'y1') {
+                                    return ctx.dataset.label + ': ' + ctx.parsed.y + ' HĐ';
+                                }
+                                return ctx.dataset.label + ': ' + Number(ctx.parsed.y || 0).toLocaleString('en-US') + ' đ';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { stacked: true, grid: { display: false } },
+                    y: {
+                        stacked: true,
+                        beginAtZero: true,
+                        ticks: {
+                            callback: val => Number(val).toLocaleString('en-US') + ' đ'
+                        }
+                    },
+                    y1: {
+                        position: 'right',
+                        beginAtZero: true,
+                        grid: { drawOnChartArea: false },
+                        ticks: { stepSize: 1, precision: 0 }
+                    }
+                }
+            }
+        });
+    }
+
+    const pmCanvas = document.getElementById('paymentMethodChart');
+    if (pmCanvas && window.Chart && paymentLabels.length > 0) {
+        new Chart(pmCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: paymentLabels,
+                datasets: [{
+                    data: paymentValues,
+                    backgroundColor: ['#4f46e5', '#10b981', '#0ea5e9', '#f59e0b', '#ec4899', '#64748b'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => ctx.label + ': ' + Number(ctx.parsed || 0).toLocaleString('en-US') + ' đ'
+                        }
+                    }
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>

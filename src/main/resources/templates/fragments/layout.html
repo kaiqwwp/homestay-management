@@ -271,10 +271,22 @@
                         <i class="bi bi-receipt me-1"></i> Hóa đơn
                     </a>
                 </li>
-                <li class="nav-item" th:if="${isAdmin}">
-                    <a class="nav-link" th:href="@{/reports}">
+                <li class="nav-item dropdown" th:if="${isAdmin}">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
                         <i class="bi bi-file-earmark-bar-graph me-1"></i> Báo cáo
                     </a>
+                    <ul class="dropdown-menu shadow-sm border-0">
+                        <li>
+                            <a class="dropdown-item" th:href="@{/reports/analytics}">
+                                <i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Thống kê số liệu thực tế
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" th:href="@{/reports}">
+                                <i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i>Xuất báo cáo PDF (Jasper)
+                            </a>
+                        </li>
+                    </ul>
                 </li>
                 <!-- Menu Tài khoản chỉ dành cho ADMIN -->
                 <li class="nav-item" th:if="${isAdmin}">

@@ -193,6 +193,7 @@ public class SecurityRbacAndFixesTest {
         mockMvc.perform(get("/rooms").session(customerSession)).andExpect(status().isOk());
         mockMvc.perform(get("/users").session(customerSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/reports").session(customerSession)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/reports/analytics").session(customerSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/customers").session(customerSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/bookings/calendar").session(customerSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/rooms/new").session(customerSession)).andExpect(status().isForbidden());
@@ -205,11 +206,21 @@ public class SecurityRbacAndFixesTest {
         mockMvc.perform(get("/rooms/new").session(staffSession)).andExpect(status().isOk());
         mockMvc.perform(get("/users").session(staffSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/reports").session(staffSession)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/reports/analytics").session(staffSession)).andExpect(status().isForbidden());
 
         // ADMIN
         MockHttpSession adminSession = loginAs("admin", "admin123");
         mockMvc.perform(get("/users").session(adminSession)).andExpect(status().isOk());
         mockMvc.perform(get("/reports").session(adminSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/reports/analytics").session(adminSession)).andExpect(status().isOk());
+        mockMvc.perform(get("/reports/analytics")
+                        .param("month", "0")
+                        .param("minTotal", "100000")
+                        .param("minNights", "1")
+                        .param("sortBy", "totalDesc")
+                        .session(adminSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tổng doanh thu thực thu")));
         mockMvc.perform(get("/customers").session(adminSession)).andExpect(status().isOk());
         mockMvc.perform(get("/bookings/calendar").session(adminSession)).andExpect(status().isOk());
     }

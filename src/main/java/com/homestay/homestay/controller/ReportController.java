@@ -3,6 +3,7 @@ package com.homestay.homestay.controller;
 import com.homestay.homestay.dto.report.*;
 import com.homestay.homestay.entity.*;
 import com.homestay.homestay.repository.*;
+import com.homestay.homestay.service.AnalyticsReportService;
 import com.homestay.homestay.service.InvoiceService;
 import com.homestay.homestay.service.ReportService;
 import org.springframework.http.HttpHeaders;
@@ -30,6 +31,7 @@ public class ReportController {
     private final InvoiceRepository invoiceRepo;
     private final ServiceItemRepository serviceRepo;
     private final InvoiceService invoiceService;
+    private final AnalyticsReportService analyticsReportService;
 
     public ReportController(ReportService reportService,
                             RoomTypeRepository roomTypeRepo,
@@ -37,7 +39,8 @@ public class ReportController {
                             BookingRepository bookingRepo,
                             InvoiceRepository invoiceRepo,
                             ServiceItemRepository serviceRepo,
-                            InvoiceService invoiceService) {
+                            InvoiceService invoiceService,
+                            AnalyticsReportService analyticsReportService) {
         this.reportService = reportService;
         this.roomTypeRepo = roomTypeRepo;
         this.roomRepo = roomRepo;
@@ -45,12 +48,32 @@ public class ReportController {
         this.invoiceRepo = invoiceRepo;
         this.serviceRepo = serviceRepo;
         this.invoiceService = invoiceService;
+        this.analyticsReportService = analyticsReportService;
     }
 
     @GetMapping
     public String index(Model model) {
         model.addAttribute("title", "Trung tâm báo cáo Jasper");
         return "reports/index";
+    }
+
+    @GetMapping("/analytics")
+    public String analytics(
+            @RequestParam(value = "year", required = false) Integer year,
+            @RequestParam(value = "month", required = false) Integer month,
+            @RequestParam(value = "roomTypeId", required = false) Long roomTypeId,
+            @RequestParam(value = "paymentMethod", required = false) String paymentMethod,
+            @RequestParam(value = "bookingStatus", required = false) String bookingStatus,
+            @RequestParam(value = "minTotal", required = false) BigDecimal minTotal,
+            @RequestParam(value = "maxTotal", required = false) BigDecimal maxTotal,
+            @RequestParam(value = "minNights", required = false) Integer minNights,
+            @RequestParam(value = "sortBy", required = false) String sortBy,
+            Model model) {
+        Map<String, Object> data = analyticsReportService.buildMonthlyAnalytics(
+                year, month, roomTypeId, paymentMethod, bookingStatus, minTotal, maxTotal, minNights, sortBy);
+        model.addAttribute("title", "Thống kê & Báo cáo số liệu thực tế");
+        model.addAllAttributes(data);
+        return "reports/analytics";
     }
 
     @GetMapping("/room-types.pdf")

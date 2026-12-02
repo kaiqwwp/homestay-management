@@ -8,11 +8,14 @@
 <div class="main-wrapper py-4">
     <div class="container-fluid px-4">
         <!-- Header -->
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
             <div>
                 <h3 class="fw-bold mb-1"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i>Trung tâm Báo cáo Jasper Reports</h3>
                 <p class="text-muted small mb-0">Hệ thống kết xuất báo cáo thống kê, danh sách và chứng từ chuẩn định dạng PDF</p>
             </div>
+            <a th:href="@{/reports/analytics}" class="btn btn-primary rounded-pill px-4 fw-semibold shadow-sm">
+                <i class="bi bi-bar-chart-line-fill me-1"></i> Xem Báo cáo Số liệu Thực tế theo Tháng
+            </a>
         </div>
 
         <div class="row g-4">
