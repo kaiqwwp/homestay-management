@@ -164,6 +164,56 @@
             background: #c7d2fe;
             border-color: #818cf8;
         }
+
+        /* Customer Footer Styles */
+        .customer-footer {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%);
+            color: #cbd5e1;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .customer-footer .social-icon-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: #ffffff;
+            text-decoration: none;
+            transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+        }
+        .customer-footer .social-icon-btn:hover {
+            transform: translateY(-3px) scale(1.06);
+            color: #ffffff;
+            filter: brightness(1.08);
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32);
+        }
+        .customer-footer .social-fb { background: #1877F2; }
+        .customer-footer .social-ig { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); }
+        .customer-footer .social-tg { background: #26A5E4; }
+        .customer-footer .social-wa { background: #25D366; }
+        .customer-footer .hotline-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0.55rem 1.2rem;
+            border-radius: 50px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1.05rem;
+            letter-spacing: 0.5px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+        .customer-footer .hotline-pill:hover {
+            background: rgba(250, 204, 21, 0.2);
+            border-color: #facc15;
+            color: #fef08a;
+        }
     </style>
 </head>
 
@@ -293,9 +343,66 @@
 </div>
 
 <!-- Footer Fragment -->
-<footer th:fragment="footer" class="mt-auto py-3 bg-white border-top text-center text-muted small">
-    <div class="container">
-        <span>&copy; 2026 <strong>Homestay Management System</strong>. Hệ thống quản lý Homestay / Khách sạn thông minh.</span>
+<footer th:fragment="footer" class="mt-auto">
+    <!-- Footer dành riêng cho giao diện Khách hàng (CUSTOMER) -->
+    <div th:if="${isCustomer != null and isCustomer}" class="customer-footer pt-4 pb-3">
+        <div class="container px-4">
+            <div class="row gy-4 align-items-center pb-3 border-bottom border-white border-opacity-10">
+                <!-- Thương hiệu -->
+                <div class="col-12 col-md-4 text-center text-md-start">
+                    <div class="d-inline-flex align-items-center gap-2 fw-bold text-white fs-5 mb-2">
+                        <i class="bi bi-house-heart text-warning fs-4"></i>
+                        <span>Homestay Pro</span>
+                    </div>
+                    <p class="small mb-0 text-white-50">
+                        Không gian nghỉ dưỡng tinh tế, đặt phòng nhanh chóng và đồng hành hỗ trợ quý khách 24/7.
+                    </p>
+                </div>
+
+                <!-- Hotline liên hệ -->
+                <div class="col-12 col-md-4 text-center">
+                    <div class="small text-uppercase fw-semibold text-white-50 mb-2" style="letter-spacing: 0.8px;">
+                        <i class="bi bi-headset text-warning me-1"></i>Hotline hỗ trợ 24/7
+                    </div>
+                    <a href="tel:0909000999" class="hotline-pill">
+                        <i class="bi bi-telephone-fill text-warning"></i>
+                        <span>0909000999</span>
+                    </a>
+                </div>
+
+                <!-- Mạng xã hội (Logo Facebook, Instagram, Telegram, WhatsApp) -->
+                <div class="col-12 col-md-4 text-center text-md-end pe-md-5">
+                    <div class="small text-uppercase fw-semibold text-white-50 mb-2" style="letter-spacing: 0.8px;">
+                        Kết nối với chúng tôi
+                    </div>
+                    <div class="d-inline-flex align-items-center gap-2">
+                        <a href="#" onclick="return false;" class="social-icon-btn social-fb" title="Facebook" aria-label="Facebook">
+                            <i class="bi bi-facebook"></i>
+                        </a>
+                        <a href="#" onclick="return false;" class="social-icon-btn social-ig" title="Instagram" aria-label="Instagram">
+                            <i class="bi bi-instagram"></i>
+                        </a>
+                        <a href="#" onclick="return false;" class="social-icon-btn social-tg" title="Telegram" aria-label="Telegram">
+                            <i class="bi bi-telegram"></i>
+                        </a>
+                        <a href="#" onclick="return false;" class="social-icon-btn social-wa" title="WhatsApp" aria-label="WhatsApp">
+                            <i class="bi bi-whatsapp"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-3 text-center small text-white-50">
+                <span>&copy; 2026 <strong class="text-white">Homestay Pro</strong>. Hệ thống quản lý Homestay / Khách sạn thông minh.</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer gọn cho giao diện Quản trị / Lễ tân (ADMIN / STAFF) -->
+    <div th:unless="${isCustomer != null and isCustomer}" class="py-3 bg-white border-top text-center text-muted small">
+        <div class="container">
+            <span>&copy; 2026 <strong>Homestay Management System</strong>. Hệ thống quản lý Homestay / Khách sạn thông minh.</span>
+        </div>
     </div>
 </footer>
 
