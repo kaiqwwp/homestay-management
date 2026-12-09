@@ -1,68 +1,71 @@
 # ==============================================================================
-# HƯỚNG DẪN CẤU HÌNH CÁ NHÂN HÓA (DỰ ÁN CUỐI KỲ HOMESTAY MANAGEMENT)
+# HOMESTAY PRO — FILE CẤU HÌNH CỤC BỘ MẪU (application-local.properties.example)
 # ==============================================================================
-# Đổi tên file này thành "application-local.properties" (hoặc copy nội dung sang file đó)
-# File này đã được thêm vào .gitignore để bảo mật thông tin tài khoản và khóa bí mật.
+# HƯỚNG DẪN SỬ DỤNG:
+#   1. Copy file này thành: src/main/resources/application-local.properties
+#   2. Điền thông tin Database & các khóa API thật của bạn (file local đã nằm
+#      trong .gitignore nên sẽ KHÔNG bị đẩy lên GitHub).
+#   3. Chạy ứng dụng bằng lệnh: mvn spring-boot:run
+# ==============================================================================
 
 # ------------------------------------------------------------------------------
-# 1. CẤU HÌNH DATABASE MYSQL ĐÁM MÂY DÙNG CHUNG CHO CẢ NHÓM (AIVEN CLOUD MYSQL)
+# 1. CẤU HÌNH CƠ SỞ DỮ LIỆU MYSQL (Chọn 1 trong 2: Local hoặc Aiven Cloud)
 # ------------------------------------------------------------------------------
-spring.datasource.url=jdbc:mysql://mysql-2ce4294e-khachsanpro.i.aivencloud.com:16229/defaultdb?sslMode=REQUIRED&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
-spring.datasource.username=avnadmin
-spring.datasource.password=YOUR_AIVEN_MYSQL_PASSWORD
+# [Cách A] MySQL Local (XAMPP / MySQL Workbench / Docker MySQL):
+spring.datasource.url=jdbc:mysql://localhost:3306/homestay_db?serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
+spring.datasource.username=root
+spring.datasource.password=YOUR_LOCAL_MYSQL_PASSWORD
+
+# [Cách B] Aiven Cloud MySQL 8.4 (TLS bắt buộc — bỏ comment nếu dùng Cloud DB):
+# spring.datasource.url=jdbc:mysql://your-aiven-host.aivencloud.com:16229/defaultdb?sslMode=REQUIRED&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
+# spring.datasource.username=avnadmin
+# spring.datasource.password=YOUR_AIVEN_MYSQL_PASSWORD
 
 # ------------------------------------------------------------------------------
-# 2. CẤU HÌNH SEPAY (THANH TOÁN TỰ ĐỘNG QUA VIETQR)
+# 2. CẤU HÌNH SEPAY VIETQR (TỰ ĐỘNG ĐẶT CỌC 5% & THANH TOÁN CUỐI KỲ)
 # ------------------------------------------------------------------------------
-# Điền thông tin tài khoản ngân hàng bạn đã liên kết với SePay (my.sepay.vn):
+# Đăng ký & liên kết ngân hàng tại: https://my.sepay.vn
+# - Mã chuyển khoản cọc 5% tự động có dạng: COC<bookingId>
+# - Mã chuyển khoản thanh toán cuối kỳ có dạng: <prefix><bookingId> (VD: HOMESTAY31)
+# - Webhook URL dán vào SePay Dashboard:
+#   https://<ten-mien-cua-ban>/api/payment/sepay-webhook
 sepay.bank.name=MBBank
 sepay.bank.account=0123456789
 sepay.bank.account-name=NGUYEN VAN A
-# API Key của Webhook (Lấy trong phần Cài đặt Webhook của SePay):
+sepay.transfer.prefix=HOMESTAY
 sepay.api.key=YOUR_SEPAY_API_KEY
-# Webhook URL cần dán vào SePay Dashboard:
-# http://<ten-mien-cua-ban>/api/payment/sepay-webhook
-# (Khi chạy local bạn có thể dùng ngrok: ví dụ: ngrok http 8080)
 
 # ------------------------------------------------------------------------------
-# 3. CẤU HÌNH ĐĂNG NHẬP GOOGLE OAUTH2 (GMAIL)
+# 3. CẤU HÌNH GOOGLE GEMINI AI (TRỢ LÝ ẢO TƯ VẤN PHÒNG RAG)
 # ------------------------------------------------------------------------------
-# Cách lấy Client ID và Client Secret:
-# Bước 1: Vào https://console.cloud.google.com/apis/credentials
-# Bước 2: Tạo project mới -> OAuth consent screen (chọn External)
-# Bước 3: Credentials -> Create Credentials -> OAuth client ID
-#   - Application type: Web application
-#   - Authorized redirect URIs: http://localhost:8080/login/oauth2/code/google
-# Bước 4: Copy Client ID và Client Secret điền vào bên dưới:
-# spring.security.oauth2.client.registration.google.client-id=YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com
-# spring.security.oauth2.client.registration.google.client-secret=YOUR_GOOGLE_CLIENT_SECRET
-# spring.security.oauth2.client.registration.google.scope=openid,profile,email
+# Lấy API Key miễn phí tại: https://aistudio.google.com/app/apikey
+# Nếu để trống, chatbot tự động chuyển sang bộ máy tư vấn nội bộ đọc DB thật.
+gemini.api.key=YOUR_GEMINI_API_KEY
+gemini.model=gemini-3.5-flash-lite
 
 # ------------------------------------------------------------------------------
-# 4. CẤU HÌNH GỬI EMAIL TỰ ĐỘNG (SPRING MAIL)
+# 4. CẤU HÌNH GỬI EMAIL TỰ ĐỘNG (HTTPS APPS SCRIPT RELAY + GMAIL SMTP)
 # ------------------------------------------------------------------------------
-# Hỗ trợ: Gmail, Mail domain doanh nghiệp, hoặc Mail trap test.
-# Nếu dùng Gmail:
-# - Bật 2-Step Verification trên tài khoản Google.
-# - Vào https://myaccount.google.com/apppasswords để tạo "Mật khẩu ứng dụng" (16 ký tự).
+# [Ưu tiên trên Cloud/Render Free — vượt chặn cổng SMTP 587]:
+# Để trống nếu chỉ muốn gửi trực tiếp qua Gmail SMTP ở máy local.
+mail.webhook.url=https://script.google.com/macros/s/YOUR_APPS_SCRIPT_DEPLOYMENT_ID/exec
+
+# [Gmail SMTP dự phòng — bật 2FA & tạo App Password tại https://myaccount.google.com/apppasswords]:
 spring.mail.host=smtp.gmail.com
 spring.mail.port=587
 spring.mail.username=your-email@gmail.com
-spring.mail.password=xxxx xxxx xxxx xxxx
+spring.mail.password=xxxx-xxxx-xxxx-xxxx
 spring.mail.properties.mail.smtp.auth=true
 spring.mail.properties.mail.smtp.starttls.enable=true
 
-# Nếu dùng Mail Domain riêng (ví dụ: mail.yourdomain.com):
-# spring.mail.host=mail.yourdomain.com
-# spring.mail.port=465
-# spring.mail.username=support@yourdomain.com
-# spring.mail.password=your_password
-# spring.mail.properties.mail.smtp.ssl.enable=true
-
 # ------------------------------------------------------------------------------
-# 5. CẤU HÌNH GOOGLE GEMINI AI (TRỢ LÝ ẢO TƯ VẤN HOMESTAY)
+# 5. CẤU HÌNH ĐĂNG NHẬP GOOGLE OAUTH 2.0 (TÙY CHỌN CHO KHÁCH HÀNG)
 # ------------------------------------------------------------------------------
-# Lấy API Key miễn phí tại: https://aistudio.google.com/app/apikey
-# Nếu để trống, hệ thống sẽ tự động dùng "Bộ máy tư vấn chuyên gia nội bộ"
-# đọc trực tiếp từ database mà không cần internet/key ngoài.
-gemini.api.key=YOUR_GEMINI_API_KEY
+# Tạo OAuth 2.0 Client ID tại: https://console.cloud.google.com/apis/credentials
+# Authorized redirect URIs:
+#   - Local     : http://localhost:8080/login/oauth2/code/google
+#   - Production: https://<ten-mien-cua-ban>/login/oauth2/code/google
+# Bỏ comment 3 dòng dưới sau khi điền Client ID & Secret thật:
+# spring.security.oauth2.client.registration.google.client-id=YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com
+# spring.security.oauth2.client.registration.google.client-secret=YOUR_GOOGLE_CLIENT_SECRET
+# spring.security.oauth2.client.registration.google.scope=openid,profile,email
